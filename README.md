@@ -1,4 +1,4 @@
-# Reclaim — Campus E-Waste Recovery & Compliance Platform
+# E-Reclaim — Campus E-Waste Recovery & Compliance Platform
 
 An agentic campus e-waste recovery, routing, and verification system built step-by-step with Docker Compose, PostgreSQL + PostGIS, Redis + Celery, FastAPI, React, and Vision AI.
 
