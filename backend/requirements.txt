@@ -1,0 +1,8 @@
+fastapi==0.115.12
+uvicorn[standard]
+sqlalchemy==2.0.36
+psycopg[binary]
+geoalchemy2
+redis
+celery
+pydantic-settings

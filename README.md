@@ -9,5 +9,14 @@ An agentic campus e-waste recovery, routing, and verification system built step-
 - **Database (`postgres`):** PostgreSQL + PostGIS for campus coordinates & CPCB registered-recycler verification
 - **Cache & Broker (`redis`):** Pickup locks, SLA timers, and Celery task queue
 
+## Quick Start
+```bash
+cp .env.example .env
+docker compose up --build
+```
+- Web UI: `http://localhost:5173`
+- API Health: `http://localhost:8000/health` (API docs: `http://localhost:8000/docs`)
+
 ## Progress Log
 - **Day 1 (Dec 3):** Docker Desktop & WSL 2 setup, project skeleton & Git repo initialized.
+- **Day 2 (Dec 4):** 5-container `docker-compose.yml` running `web`, `api`, `worker`, `postgres` (PostGIS 3.5), and `redis` with live health checks & Celery ping verified.
