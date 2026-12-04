@@ -1,8 +1,12 @@
-fastapi==0.115.12
-uvicorn[standard]
-sqlalchemy==2.0.36
-psycopg[binary]
-geoalchemy2
-redis
-celery
-pydantic-settings
+# What this file does in E-Reclaim:
+# Lists every Python library our FastAPI backend & Celery worker need inside Docker.
+# (pip allows '#' comments right after each package name!)
+
+fastapi==0.115.12   # Web framework that builds our API endpoints (pinned to avoid 0.165 telemetry bug)
+uvicorn[standard]   # Fast server that runs our FastAPI app on port 8000
+sqlalchemy==2.0.36  # Talks to PostgreSQL cleanly using Python objects/SQL
+psycopg[binary]     # Modern PostgreSQL database driver (v3) used by SQLAlchemy
+geoalchemy2         # Adds PostGIS GPS/map column support to SQLAlchemy
+redis               # Lets Python talk to our Redis container (locks & live status)
+celery              # Runs background jobs (AI checks & missed-pickup timers) via Redis
+pydantic-settings   # Helps load and validate settings from .env cleanly

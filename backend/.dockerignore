@@ -1,3 +1,5 @@
+# What this file does in E-Reclaim:
+# Keeps junk/secret files out of the backend Docker image so builds stay fast and clean.
 __pycache__/
 *.py[cod]
 .venv/

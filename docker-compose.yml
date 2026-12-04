@@ -1,77 +1,81 @@
+# What this file does in E-Reclaim:
+# This is the master switch that builds, connects, and runs all 5 Docker containers
+# (Postgres+PostGIS, Redis, FastAPI API, Celery Worker, and React Web UI) with one command.
+
 services:
-  postgres:
-    image: postgis/postgis:16-3.5-alpine
-    container_name: reclaim-postgres
+  postgres: # Our database container (with PostGIS for campus GPS & recycler maps)
+    image: postgis/postgis:16-3.5-alpine # Lightweight Alpine Linux image with Postgres 16 + PostGIS 3.5
+    container_name: reclaim-postgres # Fixed easy-to-type container name
     env_file:
-      - .env
+      - .env # Load DB username, password, and DB name from our private .env file
     ports:
-      - "5432:5432"
+      - "5432:5432" # Open port 5432 on Windows so DB tools can inspect Postgres if needed
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data # Named Volume: keeps all saved data even if container restarts
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-reclaim} -d $${POSTGRES_DB:-reclaim_db}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-reclaim} -d $${POSTGRES_DB:-reclaim_db}"] # Checks if Postgres is ready for queries
+      interval: 5s # Check every 5 seconds
+      timeout: 5s # Wait max 5 seconds per check
+      retries: 10 # Try 10 times before marking unhealthy
 
-  redis:
-    image: redis:7-alpine
-    container_name: reclaim-redis
+  redis: # Our fast in-memory store for live pickup status, locks, and Celery job queue
+    image: redis:7-alpine # Super tiny (~40MB) Redis image
+    container_name: reclaim-redis # Fixed container name
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      test: ["CMD", "redis-cli", "ping"] # Pings Redis to confirm it responds PONG
+      interval: 5s # Check every 5 seconds
+      timeout: 3s # Wait max 3 seconds
+      retries: 10 # Retry up to 10 times
 
-  api:
+  api: # Our Python FastAPI backend (handles API requests from the React website)
     build:
-      context: ./backend
-    image: e-reclaim-backend:dev
-    container_name: reclaim-api
+      context: ./backend # Build using backend/Dockerfile
+    image: e-reclaim-backend:dev # Name the built image so 'worker' can reuse it (saves disk space!)
+    container_name: reclaim-api # Fixed container name
     env_file:
-      - .env
+      - .env # Inject DB, Redis, and AI keys into this container
     ports:
-      - "8000:8000"
+      - "8000:8000" # Connect Windows localhost:8000 -> container port 8000
     volumes:
-      - ./backend:/app
+      - ./backend:/app # Bind Mount: live-syncs your Windows edits into /app without rebuilding
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_healthy # Do not start API until Postgres passes healthcheck
       redis:
-        condition: service_healthy
+        condition: service_healthy # Do not start API until Redis passes healthcheck
 
-  worker:
+  worker: # Background worker (runs slow Vision AI & missed-pickup timer jobs without freezing API)
     build:
-      context: ./backend
-    image: e-reclaim-backend:dev
-    container_name: reclaim-worker
-    command: celery -A app.worker.celery_app worker --loglevel=info
+      context: ./backend # Same Dockerfile as 'api'
+    image: e-reclaim-backend:dev # Reuses the exact same image built for 'api'
+    container_name: reclaim-worker # Fixed container name
+    command: celery -A app.worker.celery_app worker --loglevel=info # Overrides CMD to start Celery instead of Uvicorn
     env_file:
-      - .env
+      - .env # Needs Redis & DB URLs just like API
     volumes:
-      - ./backend:/app
+      - ./backend:/app # Bind Mount: live-syncs Python edits here too
     depends_on:
       postgres:
-        condition: service_healthy
+        condition: service_healthy # Wait for Postgres
       redis:
-        condition: service_healthy
+        condition: service_healthy # Wait for Redis
       api:
-        condition: service_started
+        condition: service_started # Start right after API starts
 
-  web:
+  web: # Our React + Vite frontend website (what students & volunteers open in Chrome)
     build:
-      context: ./frontend
-    image: e-reclaim-web:dev
-    container_name: reclaim-web
+      context: ./frontend # Build using frontend/Dockerfile
+    image: e-reclaim-web:dev # Name for the frontend image
+    container_name: reclaim-web # Fixed container name
     environment:
-      - VITE_API_URL=http://localhost:8000
+      - VITE_API_URL=http://localhost:8000 # Tells the browser where the FastAPI backend lives
     ports:
-      - "5173:5173"
+      - "5173:5173" # Connect Windows localhost:5173 -> Vite dev server inside container
     volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - ./frontend:/app # Bind Mount: live-reloads React code edits immediately
+      - /app/node_modules # Keeps container's Linux node_modules safe from being overwritten by Windows
     depends_on:
-      - api
+      - api # Wait for API container to start first
 
 volumes:
-  pgdata:
+  pgdata: # Declares the Named Volume used by Postgres above

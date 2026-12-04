@@ -1,12 +1,14 @@
+<!-- What this file does in E-Reclaim:
+     The single HTML shell page that loads our React app into the browser. -->
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>E-Reclaim | Campus E-Waste Ops</title>
+    <meta charset="UTF-8" /> <!-- Supports emojis and international characters -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Makes layout fit mobile & laptop screens -->
+    <title>E-Reclaim | Campus E-Waste Ops</title> <!-- Browser tab title -->
   </head>
-  <body style="margin:0; font-family: system-ui, -apple-system, sans-serif; background:#f8fafc; color:#0f172a;">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+  <body style="margin:0; font-family: system-ui, -apple-system, sans-serif; background:#f8fafc; color:#0f172a;"> <!-- Clean neutral page background -->
+    <div id="root"></div> <!-- React injects the entire website inside this empty div -->
+    <script type="module" src="/src/main.jsx"></script> <!-- Loads our React entry file -->
   </body>
 </html>

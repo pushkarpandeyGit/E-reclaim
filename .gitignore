@@ -1,4 +1,8 @@
-# Python
+# What this file does in E-Reclaim:
+# Tells Git which files/folders stay ONLY on your laptop and should NEVER be pushed to GitHub.
+# (Note: in .gitignore files, comments must sit on their own lines, not at the end of a pattern.)
+
+# Python cache & virtual environments (auto-generated, no need on GitHub)
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -6,24 +10,24 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Node / React
+# Node / React installed packages & build output (huge folders, rebuilt via npm install)
 node_modules/
 dist/
 .vite/
 
-# Environment & Secrets
+# Private secrets & API keys (never leak passwords!)
 .env
 .env.local
 
-# Local uploads & temp test images
+# Temporary uploaded photos & log files
 uploads/
 *.log
 
-# OS / IDE
+# Mac/Windows/Editor clutter
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 
-# Personal notes (keep local only, never push to GitHub)
+# Personal learning notes (kept local only per your request)
 CHEATSHEET.md
