@@ -24,3 +24,6 @@ uploads/
 Thumbs.db
 .vscode/
 .idea/
+
+# Personal notes (keep local only, never push to GitHub)
+CHEATSHEET.md
