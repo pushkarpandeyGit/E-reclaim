@@ -9,8 +9,8 @@
 | Day | Date | Status | What We Build | Watch / Learn Topic |
 | :---: | :---: | :---: | :--- | :--- |
 | **1** | **Dec 3** | ✅ Done | WSL 2 + Docker Desktop setup, Git repo + `E-reclaim` remote | Nana Docker (`0:00 → 1:06:39`) |
-| **2** | **Dec 4** | ⬜ Next | 5-container `docker-compose.yml` (`web`, `api`, `worker`, `postgis`, `redis`) | Nana Docker (`1:29:49 → 2:04:36` & `2:27:26 → 2:33:03`) |
-| **3** | **Dec 5** | ⬜ | Postgres + PostGIS schema (`devices`, `hostels`, `recyclers`, `custody_events`) | YouTube: *PostGIS `ST_Distance` tutorial* |
+| **2** | **Dec 4** | ✅ Done | 5-container `docker-compose.yml` (`web`, `api`, `worker`, `postgis`, `redis`) | Nana Docker (`1:29:49 → 2:04:36` & `2:27:26 → 2:33:03`) |
+| **3** | **Dec 5** | ⬜ Next | Postgres + PostGIS schema (`devices`, `hostels`, `recyclers`, `custody_events`) | YouTube: *PostGIS `ST_Distance` tutorial* |
 | **4** | **Dec 6** | ⬜ | Load India CPCB registered recycler dataset + campus coordinates + routing | Guided CSV/JSON ingestion into Postgres |
 | **5** | **Dec 7** | ⬜ | FastAPI core APIs + strict device state machine (`LISTED → ... → CERTIFIED`) | *CodingwithRoby* — FastAPI + PostgreSQL |
 | **6** | **Dec 8** | ⬜ | QR / 6-digit OTP handover + SHA-256 hash-chained `custody_events` + `/verify/{id}` | Guided tamper-evident hash chaining |
