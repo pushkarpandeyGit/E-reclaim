@@ -1,75 +1,90 @@
 # What this file does in E-Reclaim:
-# Main FastAPI backend server — receives requests from the React website, talks to
-# PostgreSQL (PostGIS) & Redis, and sends slow background tasks to our Celery worker.
+# Main FastAPI backend server — initializes our Postgres/PostGIS tables on boot,
+# serves API endpoints, and sends slow background tasks to our Celery worker.
 
-import os  # Reads environment variables injected by Docker Compose from .env
-from fastapi import FastAPI  # Core web framework for creating API routes
-from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) talk to API (:8000) safely
-import redis  # Python client for talking to our Redis container
-from sqlalchemy import create_engine, text  # Connects to Postgres & runs raw SQL text safely
+from contextlib import asynccontextmanager  # Runs setup code once when FastAPI boots
+import os  # Reads environment variables injected by Docker Compose
+from fastapi import Depends, FastAPI  # Core web framework + dependency injection
+from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) call API (:8000)
+import redis  # Python client for Redis container
+from sqlalchemy import text  # Lets us run safe raw SQL text
+from sqlalchemy.orm import Session  # Type hint for per-request DB session
 
-from app.worker import ping_task  # Imports our test background job from worker.py
+from app.db import engine, get_db, init_db  # Reuse our DB engine, session & table creator
+from app.worker import ping_task  # Background Celery test task
 
-DATABASE_URL = os.getenv(  # Grab Postgres address from .env (falls back to default if missing)
-    "DATABASE_URL",
-    "postgresql+psycopg://reclaim:reclaim_dev_pass@postgres:5432/reclaim_db",  # Uses 'postgres' container name
-)
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")  # Grab Redis address from .env
+redis_client = redis.from_url(REDIS_URL, decode_responses=True)  # Connects to Redis returning strings
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)  # Creates reusable DB connection pool (auto-checks alive)
-redis_client = redis.from_url(REDIS_URL, decode_responses=True)  # Connects to Redis and returns plain strings
 
-app = FastAPI(title="E-Reclaim API", version="0.1.0")  # Initializes the FastAPI server (auto-generates /docs!)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Run startup setup (enable PostGIS & create tables) before accepting HTTP traffic."""
+    init_db()  # Ensures PostGIS + all 6 tables exist as soon as api starts
+    yield  # App serves requests while paused here
 
-app.add_middleware(  # Allows our frontend at localhost:5173 to call this API from Chrome
+
+app = FastAPI(title="E-Reclaim API", version="0.2.0", lifespan=lifespan)  # Creates API server with /docs
+
+app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Open during local dev (we tighten this for production)
+    allow_origins=["*"],  # Open for local dev
     allow_credentials=True,
-    allow_methods=["*"],  # Allow GET, POST, PUT, DELETE, etc.
-    allow_headers=["*"],  # Allow JSON & auth headers
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
-@app.get("/")  # Runs when someone visits http://localhost:8000/
+@app.get("/")
 def root():
-    """Basic root endpoint confirming API container is serving."""
-    return {"app": "E-Reclaim", "status": "running", "day": 2}  # Sends JSON back to browser
+    """Confirm API container is alive."""
+    return {"app": "E-Reclaim", "status": "running", "day": 3}
 
 
-@app.get("/health")  # Runs when frontend or healthcheck visits http://localhost:8000/health
-def health():
-    """Verify live connectivity from api -> postgres (PostGIS) and api -> redis."""
-    db_status = "error"  # Start pessimistic until DB check passes
-    postgis_version = None  # Will hold PostGIS version string once queried
-    redis_status = "error"  # Start pessimistic until Redis check passes
-
-    try:
-        with engine.connect() as conn:  # Open a connection to the postgres container
-            conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))  # Enable PostGIS map features if not active yet
-            conn.commit()  # Save the extension creation
-            postgis_version = conn.execute(text("SELECT PostGIS_Version();")).scalar()  # Ask Postgres which PostGIS version is live
-            db_status = "ok"  # Mark Postgres healthy!
-    except Exception as exc:
-        db_status = f"error: {exc}"  # Show exact error if Postgres failed
+@app.get("/health")
+def health(db: Session = Depends(get_db)):  # Injects a clean DB session and auto-closes it
+    """Verify live connectivity to Postgres (PostGIS) and Redis."""
+    db_status = "error"
+    postgis_version = None
+    redis_status = "error"
 
     try:
-        if redis_client.ping():  # Send PING to Redis container and expect PONG
-            redis_status = "ok"  # Mark Redis healthy!
+        postgis_version = db.execute(text("SELECT PostGIS_Version();")).scalar()  # Check PostGIS is active
+        db_status = "ok"
     except Exception as exc:
-        redis_status = f"error: {exc}"  # Show exact error if Redis failed
+        db_status = f"error: {exc}"
 
-    overall = "ok" if db_status == "ok" and redis_status == "ok" else "degraded"  # Both must pass to be 'ok'
+    try:
+        if redis_client.ping():  # Send PING to Redis container
+            redis_status = "ok"
+    except Exception as exc:
+        redis_status = f"error: {exc}"
+
+    overall = "ok" if db_status == "ok" and redis_status == "ok" else "degraded"
     return {
-        "status": overall,  # Overall backend health
-        "postgres": db_status,  # Postgres connection result
-        "postgis_version": postgis_version,  # Confirms spatial map engine is ready
-        "redis": redis_status,  # Redis connection result
+        "status": overall,
+        "postgres": db_status,
+        "postgis_version": postgis_version,
+        "redis": redis_status,
     }
 
 
-@app.post("/health/worker")  # Runs when you click "Ping Celery Worker" on the website
+@app.get("/db/tables")
+def list_tables(db: Session = Depends(get_db)):
+    """List all public application tables currently created in PostgreSQL."""
+    rows = db.execute(
+        text(
+            "SELECT tablename FROM pg_tables "
+            "WHERE schemaname = 'public' AND tablename != 'spatial_ref_sys' "
+            "ORDER BY tablename;"
+        )
+    ).scalars().all()
+    return {"tables": list(rows)}
+
+
+@app.post("/health/worker")
 def trigger_worker_ping():
-    """Queue a test task on Celery worker via Redis to verify async execution."""
-    task = ping_task.delay()  # Drops job into Redis queue so Celery worker picks it up
-    result = task.get(timeout=10)  # Waits up to 10s for worker container to finish and reply
-    return {"worker": "ok", "task_id": task.id, "result": result}  # Returns worker's reply to frontend
+    """Queue a test task on Celery worker via Redis."""
+    task = ping_task.delay()
+    result = task.get(timeout=10)
+    return {"worker": "ok", "task_id": task.id, "result": result}
