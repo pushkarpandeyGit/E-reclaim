@@ -3,7 +3,7 @@
 # and match each pickup to the closest active volunteer (<-> KNN) and legal recycler (ST_DWithin).
 
 import json  # Converts GeoJSON text returned by Postgres into Python dicts
-from sqlalchemy import func, select  # SQL query builder & PostGIS function caller (func.ST_*)
+from sqlalchemy import func, literal, select  # SQL query builder & PostGIS function caller (func.ST_*)
 from sqlalchemy.orm import Session  # DB session type hint
 
 from app.models import CampusLocation, Recycler, User  # Tables we query here
@@ -19,6 +19,23 @@ Logic for _geojson_dict():
 def _geojson_dict(geojson_str: str | None) -> dict | None:
     """Parse PostGIS ST_AsGeoJSON string into a Python dict with [lng, lat]."""
     return json.loads(geojson_str) if geojson_str else None
+
+
+"""
+Logic for _block_point_expr():
+1. Query PostGIS ST_AsGeoJSON() for the given CampusLocation row so we get [lng, lat] floats.
+2. Unpack longitude and latitude from the GeoJSON coordinates array.
+3. Build a PostGIS ST_GeogFromText('SRID=4326;POINT(lng lat)') SQL expression.
+4. Return both the GeoJSON dict (for the frontend) and the Geography expression (for ST_Distance/ST_DWithin/<-> without needing shapely).
+"""
+def _block_point_expr(db: Session, block: CampusLocation):
+    """Return (geojson_dict, PostGIS Geography SQL expression) for a campus block."""
+    geo_str = db.scalar(
+        select(func.ST_AsGeoJSON(CampusLocation.location)).where(CampusLocation.id == block.id)
+    )
+    geo = _geojson_dict(geo_str)
+    lng, lat = geo["coordinates"]
+    return geo, func.ST_GeogFromText(f"SRID=4326;POINT({lng} {lat})")
 
 
 """
@@ -75,7 +92,7 @@ def get_block(db: Session, block_code: str) -> CampusLocation | None:
 
 """
 Logic for evaluate_recyclers():
-1. If a campus block is given, compute exact ST_Distance in meters and sort nearest-first using GiST KNN (<->).
+1. If a campus block is given, build its PostGIS Geography expression and compute ST_Distance in meters sorted via GiST KNN (<->).
 2. Convert each recycler's PostGIS location via ST_AsGeoJSON and meters into kilometers.
 3. Check 3 compliance rules per recycler: status == 'active', category in authorized_categories, distance <= max_km.
 4. Record every failed check inside blocked_reasons and set compliant = True only if zero rules failed.
@@ -88,11 +105,13 @@ def evaluate_recyclers(
     max_km: float = 25.0,
 ) -> list[dict]:
     """List all recyclers with optional distance from a block and explain why any are blocked."""
+    block_geog = _block_point_expr(db, block)[1] if block is not None else None
+
     # If a block was provided, ask PostGIS for exact distance in meters; otherwise return NULL
     dist_expr = (
-        func.round(func.ST_Distance(Recycler.location, block.location)).label("distance_m")
-        if block is not None
-        else func.cast(None, type_=None).label("distance_m")
+        func.round(func.ST_Distance(Recycler.location, block_geog)).label("distance_m")
+        if block_geog is not None
+        else literal(None).label("distance_m")
     )
 
     stmt = select(
@@ -100,8 +119,8 @@ def evaluate_recyclers(
         func.ST_AsGeoJSON(Recycler.location).label("geojson"),  # Map pin for frontend
         dist_expr,
     )
-    if block is not None:
-        stmt = stmt.order_by(Recycler.location.op("<->")(block.location))  # Sort nearest-first using GiST KNN index!
+    if block_geog is not None:
+        stmt = stmt.order_by(Recycler.location.op("<->")(block_geog))  # Sort nearest-first using GiST KNN index!
     else:
         stmt = stmt.order_by(Recycler.id)
 
@@ -144,7 +163,7 @@ def evaluate_recyclers(
 
 """
 Logic for match_pickup_route():
-1. Look up the requested campus block; return None early if block_code doesn't exist.
+1. Look up the requested campus block and build its GeoJSON + PostGIS Geography SQL expression.
 2. Find the #1 closest active volunteer using GiST KNN (<->) and measure exact distance in meters.
 3. Find the #1 closest legal CPCB recycler using active status + GIN array check + ST_DWithin(max_km * 1000m) + (<->) order.
 4. Run evaluate_recyclers() to collect skipped/non-compliant facilities and their blocked reasons for transparency.
@@ -161,20 +180,18 @@ def match_pickup_route(
     if block is None:  # Invalid block code -> endpoint returns HTTP 404
         return None
 
-    # Fetch block's GeoJSON pin once to include in the final response
-    block_geo = _geojson_dict(
-        db.scalar(select(func.ST_AsGeoJSON(CampusLocation.location)).where(CampusLocation.id == block.id))
-    )
+    # Fetch block's GeoJSON pin & clean PostGIS Geography SQL expression
+    block_geo, block_geog = _block_point_expr(db, block)
 
     # Step A: Find closest active volunteer using GiST KNN (<->)
     vol_row = db.execute(
         select(
             User,
-            func.round(func.ST_Distance(User.location, block.location)).label("distance_m"),  # Exact meters
+            func.round(func.ST_Distance(User.location, block_geog)).label("distance_m"),  # Exact meters
             func.ST_AsGeoJSON(User.location).label("geojson"),
         )
         .where(User.role == "volunteer", User.is_active.is_(True), User.location.is_not(None))
-        .order_by(User.location.op("<->")(block.location))  # Fast index-ordered nearest neighbor
+        .order_by(User.location.op("<->")(block_geog))  # Fast index-ordered nearest neighbor
         .limit(1)  # Pick only the #1 closest volunteer
     ).first()
 
@@ -194,15 +211,15 @@ def match_pickup_route(
     rec_row = db.execute(
         select(
             Recycler,
-            func.round(func.ST_Distance(Recycler.location, block.location)).label("distance_m"),
+            func.round(func.ST_Distance(Recycler.location, block_geog)).label("distance_m"),
             func.ST_AsGeoJSON(Recycler.location).label("geojson"),
         )
         .where(
             Recycler.status == "active",  # Block stale/suspended facilities
             Recycler.authorized_categories.contains([category]),  # Postgres GIN array check ('battery' = ANY(...))
-            func.ST_DWithin(Recycler.location, block.location, max_km * 1000.0),  # GiST spatial radius filter (meters)
+            func.ST_DWithin(Recycler.location, block_geog, max_km * 1000.0),  # GiST spatial radius filter (meters)
         )
-        .order_by(Recycler.location.op("<->")(block.location))  # Closest compliant facility first
+        .order_by(Recycler.location.op("<->")(block_geog))  # Closest compliant facility first
         .limit(1)
     ).first()
 
