@@ -1,34 +1,38 @@
 # What this file does in E-Reclaim:
-# Main FastAPI backend server — initializes our Postgres/PostGIS tables on boot,
-# serves API endpoints, and sends slow background tasks to our Celery worker.
+# Main FastAPI backend server — initializes Postgres/PostGIS tables + demo data on boot,
+# serves spatial routing & compliance endpoints, and queues Celery worker jobs.
 
-from contextlib import asynccontextmanager  # Runs setup code once when FastAPI boots
+from contextlib import asynccontextmanager  # Runs setup once when FastAPI boots
 import os  # Reads environment variables injected by Docker Compose
-from fastapi import Depends, FastAPI  # Core web framework + dependency injection
+from fastapi import Depends, FastAPI, HTTPException, Query  # Core API tools + query validation
 from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) call API (:8000)
 import redis  # Python client for Redis container
-from sqlalchemy import text  # Lets us run safe raw SQL text
-from sqlalchemy.orm import Session  # Type hint for per-request DB session
+from sqlalchemy import text  # Safe raw SQL runner
+from sqlalchemy.orm import Session  # Per-request DB session type
 
-from app.db import engine, get_db, init_db  # Reuse our DB engine, session & table creator
+from app.db import SessionLocal, get_db, init_db  # DB session & table setup
+from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
+from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
 from app.worker import ping_task  # Background Celery test task
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")  # Grab Redis address from .env
-redis_client = redis.from_url(REDIS_URL, decode_responses=True)  # Connects to Redis returning strings
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+redis_client = redis.from_url(REDIS_URL, decode_responses=True)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Run startup setup (enable PostGIS & create tables) before accepting HTTP traffic."""
-    init_db()  # Ensures PostGIS + all 6 tables exist as soon as api starts
-    yield  # App serves requests while paused here
+    """Enable PostGIS, create tables, and seed reference blocks/recyclers if empty."""
+    init_db()
+    with SessionLocal() as db:
+        seed_if_empty(db)
+    yield
 
 
-app = FastAPI(title="E-Reclaim API", version="0.2.0", lifespan=lifespan)  # Creates API server with /docs
+app = FastAPI(title="E-Reclaim API", version="0.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Open for local dev
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -38,24 +42,24 @@ app.add_middleware(
 @app.get("/")
 def root():
     """Confirm API container is alive."""
-    return {"app": "E-Reclaim", "status": "running", "day": 3}
+    return {"app": "E-Reclaim", "status": "running", "day": 4}
 
 
 @app.get("/health")
-def health(db: Session = Depends(get_db)):  # Injects a clean DB session and auto-closes it
+def health(db: Session = Depends(get_db)):
     """Verify live connectivity to Postgres (PostGIS) and Redis."""
     db_status = "error"
     postgis_version = None
     redis_status = "error"
 
     try:
-        postgis_version = db.execute(text("SELECT PostGIS_Version();")).scalar()  # Check PostGIS is active
+        postgis_version = db.execute(text("SELECT PostGIS_Version();")).scalar()
         db_status = "ok"
     except Exception as exc:
         db_status = f"error: {exc}"
 
     try:
-        if redis_client.ping():  # Send PING to Redis container
+        if redis_client.ping():
             redis_status = "ok"
     except Exception as exc:
         redis_status = f"error: {exc}"
@@ -80,6 +84,42 @@ def list_tables(db: Session = Depends(get_db)):
         )
     ).scalars().all()
     return {"tables": list(rows)}
+
+
+@app.get("/locations")
+def get_locations(db: Session = Depends(get_db)):
+    """Return campus blocks (D1, D2, A, B, C, E) with GeoJSON pins for frontend dropdowns & maps."""
+    return {"locations": list_locations(db)}
+
+
+@app.get("/recyclers")
+def get_recyclers(
+    block_code: str | None = Query(default=None, description="Optional block code e.g. D1"),
+    category: str | None = Query(default=None, description="Optional device category e.g. battery"),
+    max_km: float = Query(default=25.0, ge=1.0, le=200.0),
+    db: Session = Depends(get_db),
+):
+    """List CPCB/TNPCB recyclers with optional distance from a block and category compliance check."""
+    block = None
+    if block_code:
+        block = get_block(db, block_code)
+        if block is None:
+            raise HTTPException(status_code=404, detail=f"Block '{block_code}' not found")
+    return {"recyclers": evaluate_recyclers(db, block=block, category=category, max_km=max_km)}
+
+
+@app.get("/routing/match")
+def routing_match(
+    block_code: str = Query(..., description="Campus block code e.g. D1, D2, A, B, C, E"),
+    category: str = Query(..., description="Device category e.g. phone, laptop, charger, battery"),
+    max_km: float = Query(default=25.0, ge=1.0, le=200.0),
+    db: Session = Depends(get_db),
+):
+    """Find nearest active volunteer (<-> KNN) and nearest compliant CPCB recycler (ST_DWithin)."""
+    result = match_pickup_route(db, block_code=block_code, category=category, max_km=max_km)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Block '{block_code}' not found")
+    return result
 
 
 @app.post("/health/worker")

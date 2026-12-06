@@ -21,3 +21,4 @@ docker compose up --build
 - **Day 1 (Dec 3):** Docker Desktop & WSL 2 setup, project skeleton & Git repo initialized.
 - **Day 2 (Dec 4):** 5-container `docker-compose.yml` running `web`, `api`, `worker`, `postgres` (PostGIS 3.5), and `redis` with live health checks & Celery ping verified.
 - **Day 3 (Dec 5):** PostgreSQL + PostGIS spatial schema (`users`, `campus_locations`, `recyclers`, `depreciation_rules`, `devices`, `custody_events`) with `GiST`, `GIN`, and `B-Tree` indexes created and verified.
+- **Day 4 (Dec 6):** Added ground-truth seed data (`D1–E Blocks`, Chennai CPCB/TNPCB recyclers, depreciation rules), idempotent `UPSERT` seeder (`seed.py`), and PostGIS spatial routing endpoints (`/locations`, `/recyclers`, `/routing/match`).

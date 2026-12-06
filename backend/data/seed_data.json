@@ -1,0 +1,117 @@
+{
+  "_note": "Demo campus blocks (D1, D2, A, B, C, E) and Chennai/TNPCB recycler names/addresses. CPCB registration IDs, coordinates, and 'stale' compliance flags are reference/demo values for testing.",
+  "blocks": [
+    { "code": "D1", "name": "D1 Block", "zone": "West Campus", "lng": 80.2310, "lat": 12.9915 },
+    { "code": "D2", "name": "D2 Block", "zone": "West Campus", "lng": 80.2325, "lat": 12.9922 },
+    { "code": "A",  "name": "A Block",  "zone": "Central Campus", "lng": 80.2342, "lat": 12.9901 },
+    { "code": "B",  "name": "B Block",  "zone": "Central Campus", "lng": 80.2352, "lat": 12.9912 },
+    { "code": "C",  "name": "C Block",  "zone": "East Campus", "lng": 80.2360, "lat": 12.9895 },
+    { "code": "E",  "name": "E Block",  "zone": "East Campus", "lng": 80.2375, "lat": 12.9908 }
+  ],
+  "users": [
+    { "name": "Aarav Sharma", "email": "aarav@campus.edu", "role": "student", "is_active": true, "lng": 80.2310, "lat": 12.9915 },
+    { "name": "Meera Nair", "email": "meera@campus.edu", "role": "student", "is_active": true, "lng": 80.2360, "lat": 12.9895 },
+    { "name": "Priya Menon", "email": "priya.vol@campus.edu", "role": "volunteer", "is_active": true, "lng": 80.2318, "lat": 12.9918 },
+    { "name": "Karthik Raj", "email": "karthik.vol@campus.edu", "role": "volunteer", "is_active": true, "lng": 80.2370, "lat": 12.9900 },
+    { "name": "Chennai Facility Ops", "email": "ops@recycler-demo.in", "role": "recycler", "is_active": true, "lng": 80.2214, "lat": 12.9815 }
+  ],
+  "recyclers": [
+    {
+      "name": "M/s. A.K. Enterprises",
+      "cpcb_reg_no": "TNPCB-EW-REF-001",
+      "state": "Tamil Nadu",
+      "address": "No. 12, Chakarapani Street, Velachery, Chennai - 600032",
+      "authorized_categories": ["laptop", "charger", "audio", "lab_gear"],
+      "status": "active",
+      "last_verified_at": "2026-10-15T00:00:00Z",
+      "lng": 80.2214,
+      "lat": 12.9815
+    },
+    {
+      "name": "M/s. Arockia Enterprises",
+      "cpcb_reg_no": "TNPCB-EW-REF-002",
+      "state": "Tamil Nadu",
+      "address": "S.No. 4/1E, Seevaram Village, Sholinganallur, Chennai - 600097",
+      "authorized_categories": ["phone", "laptop", "charger", "audio"],
+      "status": "active",
+      "last_verified_at": "2026-10-10T00:00:00Z",
+      "lng": 80.2312,
+      "lat": 12.9516
+    },
+    {
+      "name": "M/s. Tritech Systems",
+      "cpcb_reg_no": "TNPCB-EW-REF-003",
+      "state": "Tamil Nadu",
+      "address": "No. 165/3, Arcot Road, Porur, Chennai - 600116",
+      "authorized_categories": ["laptop", "charger", "lab_gear"],
+      "status": "active",
+      "last_verified_at": "2026-09-20T00:00:00Z",
+      "lng": 80.1588,
+      "lat": 13.0358
+    },
+    {
+      "name": "M/s. Abishek Enterprises",
+      "cpcb_reg_no": "TNPCB-EW-REF-004",
+      "state": "Tamil Nadu",
+      "address": "SF No. 2G, North Phase, SIDCO Industrial Estate, Ambattur, Chennai - 600098",
+      "authorized_categories": ["phone", "laptop", "charger", "battery"],
+      "status": "stale",
+      "last_verified_at": "2024-03-01T00:00:00Z",
+      "lng": 80.1650,
+      "lat": 13.1067
+    },
+    {
+      "name": "M/s. Ecosible Recyclers Pvt. Ltd.",
+      "cpcb_reg_no": "TNPCB-EW-REF-005",
+      "state": "Tamil Nadu",
+      "address": "No. 154 A/B, 8th MG Road, TASS Industrial Estate, Ambattur, Chennai - 600098",
+      "authorized_categories": ["phone", "laptop", "charger", "audio", "battery", "lab_gear"],
+      "status": "active",
+      "last_verified_at": "2026-11-01T00:00:00Z",
+      "lng": 80.1610,
+      "lat": 13.1120
+    },
+    {
+      "name": "M/s. Earth Sense Recycle Pvt. Ltd.",
+      "cpcb_reg_no": "TNPCB-EW-REF-006",
+      "state": "Tamil Nadu",
+      "address": "SF No. 247, Thenmelpakkam Village, Chengalpattu / Thiruvanmiyur Office, TN",
+      "authorized_categories": ["phone", "laptop", "charger", "audio", "battery", "lab_gear"],
+      "status": "active",
+      "last_verified_at": "2026-11-12T00:00:00Z",
+      "lng": 80.2590,
+      "lat": 12.9830
+    }
+  ],
+  "depreciation_rules": [
+    { "category": "phone", "condition_grade": "working", "base_value_inr": 3500, "recommended_action": "resell" },
+    { "category": "phone", "condition_grade": "repairable", "base_value_inr": 1500, "recommended_action": "repair" },
+    { "category": "phone", "condition_grade": "scrap", "base_value_inr": 250, "recommended_action": "recycle" },
+    { "category": "phone", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" },
+
+    { "category": "laptop", "condition_grade": "working", "base_value_inr": 9000, "recommended_action": "resell" },
+    { "category": "laptop", "condition_grade": "repairable", "base_value_inr": 4000, "recommended_action": "repair" },
+    { "category": "laptop", "condition_grade": "scrap", "base_value_inr": 600, "recommended_action": "recycle" },
+    { "category": "laptop", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" },
+
+    { "category": "charger", "condition_grade": "working", "base_value_inr": 350, "recommended_action": "resell" },
+    { "category": "charger", "condition_grade": "repairable", "base_value_inr": 100, "recommended_action": "donate" },
+    { "category": "charger", "condition_grade": "scrap", "base_value_inr": 30, "recommended_action": "recycle" },
+    { "category": "charger", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" },
+
+    { "category": "audio", "condition_grade": "working", "base_value_inr": 500, "recommended_action": "resell" },
+    { "category": "audio", "condition_grade": "repairable", "base_value_inr": 150, "recommended_action": "repair" },
+    { "category": "audio", "condition_grade": "scrap", "base_value_inr": 40, "recommended_action": "recycle" },
+    { "category": "audio", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" },
+
+    { "category": "battery", "condition_grade": "working", "base_value_inr": 300, "recommended_action": "donate" },
+    { "category": "battery", "condition_grade": "repairable", "base_value_inr": 0, "recommended_action": "recycle" },
+    { "category": "battery", "condition_grade": "scrap", "base_value_inr": 50, "recommended_action": "recycle" },
+    { "category": "battery", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" },
+
+    { "category": "lab_gear", "condition_grade": "working", "base_value_inr": 1200, "recommended_action": "donate" },
+    { "category": "lab_gear", "condition_grade": "repairable", "base_value_inr": 500, "recommended_action": "repair" },
+    { "category": "lab_gear", "condition_grade": "scrap", "base_value_inr": 80, "recommended_action": "recycle" },
+    { "category": "lab_gear", "condition_grade": "hazardous", "base_value_inr": 0, "recommended_action": "hazardous" }
+  ]
+}

@@ -1,0 +1,248 @@
+# What this file does in E-Reclaim:
+# Runs PostGIS spatial queries to list campus blocks, check CPCB recycler compliance,
+# and match each pickup to the closest active volunteer (<-> KNN) and legal recycler (ST_DWithin).
+
+import json  # Converts GeoJSON text returned by Postgres into Python dicts
+from sqlalchemy import func, select  # SQL query builder & PostGIS function caller (func.ST_*)
+from sqlalchemy.orm import Session  # DB session type hint
+
+from app.models import CampusLocation, Recycler, User  # Tables we query here
+
+
+"""
+Logic for _geojson_dict():
+1. PostGIS ST_AsGeoJSON() returns a raw JSON string, not a Python dictionary.
+2. Check if the returned string is None (missing location).
+3. If present, parse the JSON text with json.loads() into a clean Python dict.
+4. Otherwise return None safely without crashing.
+"""
+def _geojson_dict(geojson_str: str | None) -> dict | None:
+    """Parse PostGIS ST_AsGeoJSON string into a Python dict with [lng, lat]."""
+    return json.loads(geojson_str) if geojson_str else None
+
+
+"""
+Logic for list_locations():
+1. Query all rows from campus_locations ordered by ID.
+2. Ask PostGIS ST_AsGeoJSON() to convert binary Geography points into readable JSON.
+3. Parse each GeoJSON string into a Python dict and unpack [lng, lat] floats.
+4. Build a clean list of block dicts (D1, D2, A, B, C, E) with code, name, zone, lng, lat, geojson.
+5. Return that list for React dropdowns and campus map markers.
+"""
+def list_locations(db: Session) -> list[dict]:
+    """Return all campus blocks (D1, D2, A, B, C, E) with GeoJSON pins for dropdowns & maps."""
+    rows = db.execute(
+        select(
+            CampusLocation.id,
+            CampusLocation.code,
+            CampusLocation.name,
+            CampusLocation.zone,
+            func.ST_AsGeoJSON(CampusLocation.location).label("geojson"),  # Turn binary GPS into {"type":"Point","coordinates":[lng,lat]}
+        ).order_by(CampusLocation.id)
+    ).all()
+
+    results = []
+    for row in rows:
+        geo = _geojson_dict(row.geojson)  # Convert string -> dict
+        lng, lat = geo["coordinates"] if geo else (None, None)  # Unpack [lng, lat] for easy frontend use
+        results.append(
+            {
+                "id": row.id,
+                "code": row.code,
+                "name": row.name,
+                "zone": row.zone,
+                "lng": lng,
+                "lat": lat,
+                "geojson": geo,
+            }
+        )
+    return results
+
+
+"""
+Logic for get_block():
+1. Take user-supplied block_code (which might be lowercase or have spaces like ' d1 ').
+2. Clean it using .strip().upper() so it matches our DB codes ('D1', 'D2', 'A', 'B', 'C', 'E').
+3. Query campus_locations where code equals the cleaned string.
+4. Return the matching CampusLocation ORM object (or None if not found).
+"""
+def get_block(db: Session, block_code: str) -> CampusLocation | None:
+    """Fetch one campus block by short code (cleans spaces & uppercase, e.g. ' d1 ' -> 'D1')."""
+    return db.scalar(
+        select(CampusLocation).where(CampusLocation.code == block_code.strip().upper())
+    )
+
+
+"""
+Logic for evaluate_recyclers():
+1. If a campus block is given, compute exact ST_Distance in meters and sort nearest-first using GiST KNN (<->).
+2. Convert each recycler's PostGIS location via ST_AsGeoJSON and meters into kilometers.
+3. Check 3 compliance rules per recycler: status == 'active', category in authorized_categories, distance <= max_km.
+4. Record every failed check inside blocked_reasons and set compliant = True only if zero rules failed.
+5. Return the full list so the frontend/admin can display both compliant recyclers and why others were blocked.
+"""
+def evaluate_recyclers(
+    db: Session,
+    block: CampusLocation | None = None,
+    category: str | None = None,
+    max_km: float = 25.0,
+) -> list[dict]:
+    """List all recyclers with optional distance from a block and explain why any are blocked."""
+    # If a block was provided, ask PostGIS for exact distance in meters; otherwise return NULL
+    dist_expr = (
+        func.round(func.ST_Distance(Recycler.location, block.location)).label("distance_m")
+        if block is not None
+        else func.cast(None, type_=None).label("distance_m")
+    )
+
+    stmt = select(
+        Recycler,
+        func.ST_AsGeoJSON(Recycler.location).label("geojson"),  # Map pin for frontend
+        dist_expr,
+    )
+    if block is not None:
+        stmt = stmt.order_by(Recycler.location.op("<->")(block.location))  # Sort nearest-first using GiST KNN index!
+    else:
+        stmt = stmt.order_by(Recycler.id)
+
+    rows = db.execute(stmt).all()
+    items = []
+    for rec, geo_str, dist_m in rows:
+        geo = _geojson_dict(geo_str)
+        lng, lat = geo["coordinates"] if geo else (None, None)
+        dist_km = round(float(dist_m) / 1000.0, 2) if dist_m is not None else None  # Meters -> Kilometers
+
+        # Run our 3 CPCB compliance & distance rules on every facility
+        blocked_reasons = []
+        if rec.status != "active":  # Rule 1: Must not be 'stale' or 'suspended'
+            blocked_reasons.append(f"CPCB status is '{rec.status}' (not active)")
+        if category and category not in rec.authorized_categories:  # Rule 2: Must be licensed for this gadget type
+            blocked_reasons.append(f"not CPCB-authorized for '{category}'")
+        if dist_km is not None and dist_km > max_km:  # Rule 3: Must be within max_km radius
+            blocked_reasons.append(f"outside {max_km} km service radius ({dist_km} km)")
+
+        items.append(
+            {
+                "id": rec.id,
+                "name": rec.name,
+                "cpcb_reg_no": rec.cpcb_reg_no,
+                "state": rec.state,
+                "address": rec.address,
+                "status": rec.status,
+                "authorized_categories": rec.authorized_categories,
+                "last_verified_at": rec.last_verified_at.isoformat() if rec.last_verified_at else None,
+                "distance_km": dist_km,
+                "compliant": len(blocked_reasons) == 0,  # True only if zero compliance rules failed
+                "blocked_reasons": blocked_reasons,
+                "lng": lng,
+                "lat": lat,
+                "geojson": geo,
+            }
+        )
+    return items
+
+
+"""
+Logic for match_pickup_route():
+1. Look up the requested campus block; return None early if block_code doesn't exist.
+2. Find the #1 closest active volunteer using GiST KNN (<->) and measure exact distance in meters.
+3. Find the #1 closest legal CPCB recycler using active status + GIN array check + ST_DWithin(max_km * 1000m) + (<->) order.
+4. Run evaluate_recyclers() to collect skipped/non-compliant facilities and their blocked reasons for transparency.
+5. Return block pin, matched volunteer, matched compliant recycler, and skipped list as one JSON response.
+"""
+def match_pickup_route(
+    db: Session,
+    block_code: str,
+    category: str,
+    max_km: float = 25.0,
+) -> dict | None:
+    """Find nearest active volunteer (<->) and nearest compliant CPCB recycler (ST_DWithin)."""
+    block = get_block(db, block_code)
+    if block is None:  # Invalid block code -> endpoint returns HTTP 404
+        return None
+
+    # Fetch block's GeoJSON pin once to include in the final response
+    block_geo = _geojson_dict(
+        db.scalar(select(func.ST_AsGeoJSON(CampusLocation.location)).where(CampusLocation.id == block.id))
+    )
+
+    # Step A: Find closest active volunteer using GiST KNN (<->)
+    vol_row = db.execute(
+        select(
+            User,
+            func.round(func.ST_Distance(User.location, block.location)).label("distance_m"),  # Exact meters
+            func.ST_AsGeoJSON(User.location).label("geojson"),
+        )
+        .where(User.role == "volunteer", User.is_active.is_(True), User.location.is_not(None))
+        .order_by(User.location.op("<->")(block.location))  # Fast index-ordered nearest neighbor
+        .limit(1)  # Pick only the #1 closest volunteer
+    ).first()
+
+    volunteer = None
+    if vol_row:
+        vol_user, vol_dist_m, vol_geo_str = vol_row
+        vol_geo = _geojson_dict(vol_geo_str)
+        volunteer = {
+            "id": vol_user.id,
+            "name": vol_user.name,
+            "email": vol_user.email,
+            "distance_m": int(vol_dist_m),
+            "geojson": vol_geo,
+        }
+
+    # Step B: Find closest COMPLIANT CPCB recycler within max_km
+    rec_row = db.execute(
+        select(
+            Recycler,
+            func.round(func.ST_Distance(Recycler.location, block.location)).label("distance_m"),
+            func.ST_AsGeoJSON(Recycler.location).label("geojson"),
+        )
+        .where(
+            Recycler.status == "active",  # Block stale/suspended facilities
+            Recycler.authorized_categories.contains([category]),  # Postgres GIN array check ('battery' = ANY(...))
+            func.ST_DWithin(Recycler.location, block.location, max_km * 1000.0),  # GiST spatial radius filter (meters)
+        )
+        .order_by(Recycler.location.op("<->")(block.location))  # Closest compliant facility first
+        .limit(1)
+    ).first()
+
+    matched_recycler = None
+    if rec_row:
+        rec_obj, rec_dist_m, rec_geo_str = rec_row
+        rec_geo = _geojson_dict(rec_geo_str)
+        matched_recycler = {
+            "id": rec_obj.id,
+            "name": rec_obj.name,
+            "cpcb_reg_no": rec_obj.cpcb_reg_no,
+            "address": rec_obj.address,
+            "authorized_categories": rec_obj.authorized_categories,
+            "distance_km": round(float(rec_dist_m) / 1000.0, 2),
+            "geojson": rec_geo,
+        }
+
+    # Step C: Also list which closer/stale facilities were skipped (so UI/demo can show why!)
+    all_evaluated = evaluate_recyclers(db, block=block, category=category, max_km=max_km)
+    skipped = [
+        {
+            "name": r["name"],
+            "cpcb_reg_no": r["cpcb_reg_no"],
+            "distance_km": r["distance_km"],
+            "reasons": r["blocked_reasons"],
+        }
+        for r in all_evaluated
+        if not r["compliant"]
+    ]
+
+    return {
+        "block": {
+            "id": block.id,
+            "code": block.code,
+            "name": block.name,
+            "zone": block.zone,
+            "geojson": block_geo,
+        },
+        "category": category,
+        "matched_volunteer": volunteer,
+        "matched_recycler": matched_recycler,
+        "skipped_non_compliant_recyclers": skipped,
+    }
