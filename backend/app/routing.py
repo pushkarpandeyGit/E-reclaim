@@ -106,6 +106,7 @@ def evaluate_recyclers(
 ) -> list[dict]:
     """List all recyclers with optional distance from a block and explain why any are blocked."""
     block_geog = _block_point_expr(db, block)[1] if block is not None else None
+    clean_category = category.strip().lower() if category else None  # Normalize spaces & casing
 
     # If a block was provided, ask PostGIS for exact distance in meters; otherwise return NULL
     dist_expr = (
@@ -135,8 +136,8 @@ def evaluate_recyclers(
         blocked_reasons = []
         if rec.status != "active":  # Rule 1: Must not be 'stale' or 'suspended'
             blocked_reasons.append(f"CPCB status is '{rec.status}' (not active)")
-        if category and category not in rec.authorized_categories:  # Rule 2: Must be licensed for this gadget type
-            blocked_reasons.append(f"not CPCB-authorized for '{category}'")
+        if clean_category and clean_category not in rec.authorized_categories:  # Rule 2: Must be licensed for this gadget type
+            blocked_reasons.append(f"not CPCB-authorized for '{clean_category}'")
         if dist_km is not None and dist_km > max_km:  # Rule 3: Must be within max_km radius
             blocked_reasons.append(f"outside {max_km} km service radius ({dist_km} km)")
 
@@ -176,6 +177,7 @@ def match_pickup_route(
     max_km: float = 25.0,
 ) -> dict | None:
     """Find nearest active volunteer (<->) and nearest compliant CPCB recycler (ST_DWithin)."""
+    clean_category = category.strip().lower()  # Normalize accidental spaces like ' charger' -> 'charger'
     block = get_block(db, block_code)
     if block is None:  # Invalid block code -> endpoint returns HTTP 404
         return None
@@ -216,7 +218,7 @@ def match_pickup_route(
         )
         .where(
             Recycler.status == "active",  # Block stale/suspended facilities
-            Recycler.authorized_categories.contains([category]),  # Postgres GIN array check ('battery' = ANY(...))
+            Recycler.authorized_categories.contains([clean_category]),  # Postgres GIN array check ('battery' = ANY(...))
             func.ST_DWithin(Recycler.location, block_geog, max_km * 1000.0),  # GiST spatial radius filter (meters)
         )
         .order_by(Recycler.location.op("<->")(block_geog))  # Closest compliant facility first
@@ -238,7 +240,7 @@ def match_pickup_route(
         }
 
     # Step C: Also list which closer/stale facilities were skipped (so UI/demo can show why!)
-    all_evaluated = evaluate_recyclers(db, block=block, category=category, max_km=max_km)
+    all_evaluated = evaluate_recyclers(db, block=block, category=clean_category, max_km=max_km)
     skipped = [
         {
             "name": r["name"],
@@ -258,7 +260,7 @@ def match_pickup_route(
             "zone": block.zone,
             "geojson": block_geo,
         },
-        "category": category,
+        "category": clean_category,
         "matched_volunteer": volunteer,
         "matched_recycler": matched_recycler,
         "skipped_non_compliant_recyclers": skipped,

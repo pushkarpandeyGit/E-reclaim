@@ -11,7 +11,15 @@ from sqlalchemy import text  # Safe raw SQL runner
 from sqlalchemy.orm import Session  # Per-request DB session type
 
 from app.db import SessionLocal, get_db, init_db  # DB session & table setup
+from app.devices import (
+    apply_device_transition,
+    create_device,
+    get_device_or_404,
+    list_devices,
+    serialize_device,
+)
 from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
+from app.schemas import DeviceCreate, DeviceOut, DeviceTransitionRequest  # Pydantic validation schemas
 from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
 from app.worker import ping_task  # Background Celery test task
 
@@ -28,7 +36,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="E-Reclaim API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="E-Reclaim API", version="0.4.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,7 +50,7 @@ app.add_middleware(
 @app.get("/")
 def root():
     """Confirm API container is alive."""
-    return {"app": "E-Reclaim", "status": "running", "day": 4}
+    return {"app": "E-Reclaim", "status": "running", "day": 5}
 
 
 @app.get("/health")
@@ -120,6 +128,39 @@ def routing_match(
     if result is None:
         raise HTTPException(status_code=404, detail=f"Block '{block_code}' not found")
     return result
+
+
+@app.post("/devices", response_model=DeviceOut, status_code=201)
+def register_device(payload: DeviceCreate, db: Session = Depends(get_db)):
+    """List a new gadget, compute documented depreciation value, and match compliant recycler."""
+    return create_device(db, payload)
+
+
+@app.get("/devices", response_model=list[DeviceOut])
+def get_devices(
+    status: str | None = Query(default=None, description="Filter by FSM status e.g. LISTED, ASSIGNED"),
+    block_code: str | None = Query(default=None, description="Filter by campus block e.g. D1"),
+    db: Session = Depends(get_db),
+):
+    """List devices optionally filtered by status or campus block."""
+    return list_devices(db, status=status, block_code=block_code)
+
+
+@app.get("/devices/{device_id}", response_model=DeviceOut)
+def get_device(device_id: int, db: Session = Depends(get_db)):
+    """Fetch a single device along with its hash-chained custody timeline."""
+    device = get_device_or_404(db, device_id)
+    return serialize_device(db, device)
+
+
+@app.post("/devices/{device_id}/transition", response_model=DeviceOut)
+def transition_device_state(
+    device_id: int,
+    payload: DeviceTransitionRequest,
+    db: Session = Depends(get_db),
+):
+    """Advance a device along the strict FSM (rejects illegal jumps with 409 Conflict)."""
+    return apply_device_transition(db, device_id, payload)
 
 
 @app.post("/health/worker")

@@ -22,3 +22,4 @@ docker compose up --build
 - **Day 2 (Dec 4):** 5-container `docker-compose.yml` running `web`, `api`, `worker`, `postgres` (PostGIS 3.5), and `redis` with live health checks & Celery ping verified.
 - **Day 3 (Dec 5):** PostgreSQL + PostGIS spatial schema (`users`, `campus_locations`, `recyclers`, `depreciation_rules`, `devices`, `custody_events`) with `GiST`, `GIN`, and `B-Tree` indexes created and verified.
 - **Day 4 (Dec 6):** Added ground-truth seed data (`D1–E Blocks`, Chennai CPCB/TNPCB recyclers, depreciation rules), idempotent `UPSERT` seeder (`seed.py`), and PostGIS spatial routing endpoints (`/locations`, `/recyclers`, `/routing/match`).
+- **Day 5 (Dec 7):** Added Pydantic v2 schemas (`schemas.py`), atomic Finite State Machine (`state_machine.py` with `409 Conflict` guard + SHA-256 custody logging), device workflows (`devices.py`), and `POST/GET /devices` + `POST /devices/{id}/transition` endpoints.

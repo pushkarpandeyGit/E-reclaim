@@ -1,0 +1,80 @@
+# What this file does in E-Reclaim:
+# Defines strict Pydantic v2 input/output schemas so FastAPI validates incoming JSON
+# (returning 422 on bad fields) and never leaks raw database objects to clients.
+
+from datetime import datetime  # Formats created_at / updated_at timestamps cleanly in JSON
+from typing import Any, Literal  # Restricts string fields to exact allowed values
+from pydantic import BaseModel, Field, field_validator  # Pydantic validation tools
+
+# Exact allowed device categories & condition grades matching our depreciation_rules table
+AllowedCategory = Literal["phone", "laptop", "charger", "audio", "battery", "lab_gear"]
+AllowedCondition = Literal["working", "repairable", "scrap", "hazardous"]
+AllowedStatus = Literal[
+    "LISTED", "ASSESSED", "ASSIGNED", "PICKED_UP", "AT_RECYCLER", "CERTIFIED", "REJECTED"
+]
+
+
+class DeviceCreate(BaseModel):
+    """Input JSON expected when a student lists an e-waste gadget via POST /devices."""
+
+    student_email: str = Field(..., examples=["aarav@campus.edu"])  # Who is listing the gadget
+    block_code: str = Field(..., examples=["D1"])  # Campus block: D1, D2, A, B, C, E
+    category: AllowedCategory = Field(..., examples=["charger"])  # Gadget type
+    condition_grade: AllowedCondition = Field(..., examples=["working"])  # Physical condition
+    notes: str | None = Field(default=None, max_length=300)  # Optional student description
+    ai_details: dict[str, Any] = Field(default_factory=dict)  # Optional extra metadata JSON
+
+    @field_validator("block_code", mode="before")
+    @classmethod
+    def clean_block_code(cls, value: str) -> str:
+        """Trim accidental spaces and uppercase block code (e.g. ' d1 ' -> 'D1')."""
+        return value.strip().upper() if isinstance(value, str) else value
+
+    @field_validator("category", "condition_grade", mode="before")
+    @classmethod
+    def clean_lowercase(cls, value: str) -> str:
+        """Trim accidental leading/trailing spaces and lowercase before Literal check."""
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class DeviceTransitionRequest(BaseModel):
+    """Input JSON for moving a device to its next state via POST /devices/{id}/transition."""
+
+    to_status: AllowedStatus = Field(..., examples=["ASSESSED"])  # Requested next state
+    actor_email: str = Field(..., examples=["priya.vol@campus.edu"])  # Who performed this action
+    notes: str | None = Field(default=None, max_length=300)  # Audit reason saved in custody_events
+
+
+class CustodyEventOut(BaseModel):
+    """Output shape for one tamper-evident row from custody_events."""
+
+    id: int
+    from_status: str | None
+    to_status: str
+    notes: str | None
+    prev_hash: str
+    event_hash: str
+    created_at: datetime
+
+
+class DeviceOut(BaseModel):
+    """Clean JSON response returned to frontend when viewing or creating a device."""
+
+    id: int
+    student_id: int
+    block_code: str
+    block_name: str
+    assigned_volunteer_id: int | None
+    assigned_volunteer_name: str | None
+    target_recycler_id: int | None
+    target_recycler_name: str | None
+    category: str
+    condition_grade: str
+    recommended_action: str
+    estimated_value_inr: float
+    ai_details: dict[str, Any]
+    status: str
+    pickup_otp: str | None
+    created_at: datetime
+    updated_at: datetime
+    custody_events: list[CustodyEventOut] = Field(default_factory=list)
