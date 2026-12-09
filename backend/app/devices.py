@@ -180,6 +180,17 @@ def apply_device_transition(
     payload: DeviceTransitionRequest,
 ) -> dict:
     """Validate actor & route, execute FSM transition, and return updated device timeline."""
+    if payload.to_status == "PICKED_UP":
+        raise HTTPException(
+            status_code=400,
+            detail="PICKED_UP requires student QR/OTP verification. Use POST /devices/{id}/pickup-verify.",
+        )
+    if payload.to_status == "CERTIFIED":
+        raise HTTPException(
+            status_code=400,
+            detail="CERTIFIED requires recycler confirmation. Use POST /devices/{id}/certify.",
+        )
+
     device = get_device_or_404(db, device_id)
     actor = db.scalar(select(User).where(User.email == payload.actor_email.strip().lower()))
     if actor is None:

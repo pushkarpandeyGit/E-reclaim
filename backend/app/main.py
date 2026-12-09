@@ -4,7 +4,8 @@
 
 from contextlib import asynccontextmanager  # Runs setup once when FastAPI boots
 import os  # Reads environment variables injected by Docker Compose
-from fastapi import Depends, FastAPI, HTTPException, Query  # Core API tools + query validation
+from typing import Literal
+from fastapi import Depends, FastAPI, HTTPException, Query, Response  # Core API tools + query/image responses
 from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) call API (:8000)
 import redis  # Python client for Redis container
 from sqlalchemy import text  # Safe raw SQL runner
@@ -18,8 +19,21 @@ from app.devices import (
     list_devices,
     serialize_device,
 )
+from app.handover import (
+    certify_device,
+    get_device_qr_info,
+    verify_device_chain,
+    verify_pickup_handover,
+)
 from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
-from app.schemas import DeviceCreate, DeviceOut, DeviceTransitionRequest  # Pydantic validation schemas
+from app.schemas import (
+    CertifyRequest,
+    DeviceCreate,
+    DeviceOut,
+    DeviceTransitionRequest,
+    PickupVerifyRequest,
+    VerifyChainOut,
+)  # Pydantic validation schemas
 from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
 from app.worker import ping_task  # Background Celery test task
 
@@ -36,7 +50,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="E-Reclaim API", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="E-Reclaim API", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,7 +64,7 @@ app.add_middleware(
 @app.get("/")
 def root():
     """Confirm API container is alive."""
-    return {"app": "E-Reclaim", "status": "running", "day": 5}
+    return {"app": "E-Reclaim", "status": "running", "day": 6}
 
 
 @app.get("/health")
@@ -161,6 +175,45 @@ def transition_device_state(
 ):
     """Advance a device along the strict FSM (rejects illegal jumps with 409 Conflict)."""
     return apply_device_transition(db, device_id, payload)
+
+
+@app.get("/devices/{device_id}/qr")
+def get_pickup_qr(
+    device_id: int,
+    format: Literal["png", "json"] = Query(default="png", description="Return scannable PNG image or JSON token"),
+    db: Session = Depends(get_db),
+):
+    """Generate the student's HMAC-signed pickup QR code (PNG image or token JSON)."""
+    token, png_bytes = get_device_qr_info(db, device_id)
+    if format == "json":
+        return {"device_id": device_id, "qr_token": token}
+    return Response(content=png_bytes, media_type="image/png")
+
+
+@app.post("/devices/{device_id}/pickup-verify", response_model=DeviceOut)
+def pickup_verify(
+    device_id: int,
+    payload: PickupVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    """Verify student QR token or 6-digit OTP at handover and advance ASSIGNED -> PICKED_UP."""
+    return verify_pickup_handover(db, device_id, payload)
+
+
+@app.post("/devices/{device_id}/certify", response_model=DeviceOut)
+def certify(
+    device_id: int,
+    payload: CertifyRequest,
+    db: Session = Depends(get_db),
+):
+    """Recycler confirms final disposition and seals AT_RECYCLER -> CERTIFIED."""
+    return certify_device(db, device_id, payload)
+
+
+@app.get("/verify/{device_id}", response_model=VerifyChainOut)
+def verify_certificate(device_id: int, db: Session = Depends(get_db)):
+    """Public tamper-evident audit: recomputes all SHA-256 custody hashes from GENESIS."""
+    return verify_device_chain(db, device_id)
 
 
 @app.post("/health/worker")

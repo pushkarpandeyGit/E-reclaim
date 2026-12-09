@@ -10,3 +10,4 @@ geoalchemy2         # Adds PostGIS GPS/map column support to SQLAlchemy
 redis               # Lets Python talk to our Redis container (locks & live status)
 celery              # Runs background jobs (AI checks & missed-pickup timers) via Redis
 pydantic-settings   # Helps load and validate settings from .env cleanly
+qrcode[pil]         # Generates scannable PNG QR codes for student pickup handovers

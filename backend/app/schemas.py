@@ -78,3 +78,46 @@ class DeviceOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     custody_events: list[CustodyEventOut] = Field(default_factory=list)
+
+
+class PickupVerifyRequest(BaseModel):
+    """Input JSON submitted by volunteer scanning student QR or typing 6-digit OTP."""
+
+    volunteer_email: str = Field(..., examples=["priya.vol@campus.edu"])
+    otp: str | None = Field(default=None, examples=["482913"])
+    qr_token: str | None = Field(default=None, examples=["1:482913:9f4a1b2c3d4e5f6a"])
+    proof_photo_ref: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class CertifyRequest(BaseModel):
+    """Input JSON when recycler confirms final disposal and issues certificate."""
+
+    actor_email: str = Field(..., examples=["ops@recycler-demo.in"])
+    disposition: Literal["Recycled", "Refurbished", "Resold", "Donated", "Safely Disposed"] = "Recycled"
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class VerifiedEventOut(CustodyEventOut):
+    """One custody event annotated with whether its SHA-256 seal is intact."""
+
+    valid: bool
+
+
+class VerifyChainOut(BaseModel):
+    """Public tamper-evident certificate audit result from GET /verify/{device_id}."""
+
+    device_id: int
+    integrity_status: Literal["VERIFIED", "TAMPERED"]
+    certificate_issued: bool
+    device_status: str
+    category: str
+    condition_grade: str
+    recommended_action: str
+    block_name: str | None
+    recycler_name: str | None
+    cpcb_reg_no: str | None
+    total_events: int
+    tampered_event_id: int | None
+    tamper_reason: str | None
+    events: list[VerifiedEventOut]

@@ -53,10 +53,15 @@ def compute_event_hash(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def canonical_timestamp(ts: datetime) -> str:
+    """Format a datetime deterministically (UTC, whole seconds) so hashes match after DB round-trip."""
+    return ts.astimezone(timezone.utc).replace(microsecond=0).isoformat()
+
+
 """
 Logic for record_custody_event():
 1. Query the latest CustodyEvent row for this device to get its event_hash (or 'GENESIS' if first event).
-2. Capture the current UTC timestamp in ISO format.
+2. Capture the current UTC timestamp truncated to whole seconds so Postgres round-trips match identically.
 3. Call compute_event_hash() linking prev_hash to the new event fields.
 4. Insert the new append-only CustodyEvent row into the current DB session and flush it.
 """
@@ -77,14 +82,14 @@ def record_custody_event(
         .limit(1)
     )
     prev_hash = last_hash or "GENESIS"  # First event on a device starts from 'GENESIS'
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(microsecond=0)  # Deterministic precision for DB verification
     event_hash = compute_event_hash(
         prev_hash=prev_hash,
         device_id=device_id,
         actor_id=actor_id,
         from_status=from_status,
         to_status=to_status,
-        timestamp_iso=now.isoformat(),
+        timestamp_iso=canonical_timestamp(now),
         notes=notes,
         photo_hash=photo_hash,
     )
