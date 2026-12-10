@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.devices import get_device_or_404, serialize_device
 from app.models import CampusLocation, CustodyEvent, Recycler, User
+from app.redis_store import clear_pickup_sla, push_activity
 from app.schemas import CertifyRequest, PickupVerifyRequest
 from app.state_machine import canonical_timestamp, compute_event_hash, transition_device
 
@@ -103,6 +104,8 @@ def verify_pickup_handover(db: Session, device_id: int, payload: PickupVerifyReq
         notes=payload.notes or f"Handover verified via {'QR' if qr_ok else 'OTP'}",
         photo_hash=proof_hash,
     )
+    clear_pickup_sla(device.id)  # Stop SLA countdown in Redis now that pickup succeeded
+    push_activity("PICKED_UP", device.id, f"Device #{device.id} picked up by {actor.name} (QR/OTP verified).")
     return serialize_device(db, updated)
 
 
@@ -138,6 +141,7 @@ def certify_device(db: Session, device_id: int, payload: CertifyRequest) -> dict
         actor_id=actor.id,
         notes=final_note,
     )
+    push_activity("CERTIFIED", device.id, f"Device #{device.id} certified ({payload.disposition}).")
     return serialize_device(db, updated)
 
 

@@ -11,6 +11,7 @@ import redis  # Python client for Redis container
 from sqlalchemy import text  # Safe raw SQL runner
 from sqlalchemy.orm import Session  # Per-request DB session type
 
+from app.claims import claim_device_pickup, get_live_device_status
 from app.db import SessionLocal, get_db, init_db  # DB session & table setup
 from app.devices import (
     apply_device_transition,
@@ -25,17 +26,22 @@ from app.handover import (
     verify_device_chain,
     verify_pickup_handover,
 )
+from app.redis_store import get_recent_activity
 from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
 from app.schemas import (
     CertifyRequest,
+    ClaimPickupOut,
+    ClaimPickupRequest,
     DeviceCreate,
     DeviceOut,
     DeviceTransitionRequest,
+    JobStatusOut,
+    LivePickupOut,
     PickupVerifyRequest,
     VerifyChainOut,
 )  # Pydantic validation schemas
 from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
-from app.worker import ping_task  # Background Celery test task
+from app.worker import get_job_status, ping_task  # Background Celery tasks & status reader
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
@@ -50,7 +56,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="E-Reclaim API", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="E-Reclaim API", version="0.6.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,7 +70,7 @@ app.add_middleware(
 @app.get("/")
 def root():
     """Confirm API container is alive."""
-    return {"app": "E-Reclaim", "status": "running", "day": 6}
+    return {"app": "E-Reclaim", "status": "running", "day": 7}
 
 
 @app.get("/health")
@@ -214,6 +220,34 @@ def certify(
 def verify_certificate(device_id: int, db: Session = Depends(get_db)):
     """Public tamper-evident audit: recomputes all SHA-256 custody hashes from GENESIS."""
     return verify_device_chain(db, device_id)
+
+
+@app.post("/devices/{device_id}/claim", response_model=ClaimPickupOut)
+def claim_pickup(
+    device_id: int,
+    payload: ClaimPickupRequest,
+    db: Session = Depends(get_db),
+):
+    """Volunteer claims an ASSESSED pickup using a Redis lock (SET NX EX) and starts Celery SLA timer."""
+    return claim_device_pickup(db, device_id, payload)
+
+
+@app.get("/devices/{device_id}/live", response_model=LivePickupOut)
+def live_pickup_status(device_id: int, db: Session = Depends(get_db)):
+    """Read live pickup status & SLA countdown from Redis RAM (with Postgres fallback)."""
+    return get_live_device_status(db, device_id)
+
+
+@app.get("/activity")
+def recent_activity(limit: int = Query(default=20, ge=1, le=50)):
+    """Return latest real-time pickup & SLA events from Redis feed."""
+    return {"events": get_recent_activity(limit=limit)}
+
+
+@app.get("/jobs/{task_id}", response_model=JobStatusOut)
+def job_status(task_id: str):
+    """Inspect status/result of a Celery background task by task_id."""
+    return get_job_status(task_id)
 
 
 @app.post("/health/worker")

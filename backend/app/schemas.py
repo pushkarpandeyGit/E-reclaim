@@ -121,3 +121,40 @@ class VerifyChainOut(BaseModel):
     tampered_event_id: int | None
     tamper_reason: str | None
     events: list[VerifiedEventOut]
+
+
+class ClaimPickupRequest(BaseModel):
+    """Input JSON when a volunteer claims an ASSESSED pickup (default 30 min = 1800s SLA)."""
+
+    volunteer_email: str = Field(..., examples=["priya.vol@campus.edu"])
+    sla_seconds: int = Field(default=1800, ge=5, le=7200, description="1800s (30m) default, or e.g. 15s for demo")
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class ClaimPickupOut(BaseModel):
+    """Response after claiming a pickup under a Redis lock & scheduling Celery SLA check."""
+
+    device: DeviceOut
+    sla_seconds: int
+    sla_task_id: str
+
+
+class LivePickupOut(BaseModel):
+    """Live pickup status & SLA countdown returned by GET /devices/{id}/live."""
+
+    device_id: int
+    status: str
+    volunteer_name: str | None
+    sla_seconds_remaining: int | None
+    sla_task_id: str | None
+    source: Literal["redis_cache", "postgres_fallback"]
+
+
+class JobStatusOut(BaseModel):
+    """Celery background task inspection output from GET /jobs/{task_id}."""
+
+    task_id: str
+    state: str
+    ready: bool
+    result: Any = None
+    error: str | None = None
