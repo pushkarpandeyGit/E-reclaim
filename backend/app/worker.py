@@ -7,6 +7,7 @@ from celery import Celery
 from celery.result import AsyncResult
 
 from app.db import SessionLocal
+from app.escalation import escalate_device_pickup  # Day 8 auto-reassignment agent
 from app.models import Device, User
 from app.redis_store import push_activity
 
@@ -30,12 +31,13 @@ Logic for check_pickup_sla():
 1. Triggered asynchronously by Celery after 'sla_seconds' (1800s default, 15s in demo mode).
 2. Open a fresh Postgres session and load Device #device_id.
 3. If status already moved to PICKED_UP/AT_RECYCLER/CERTIFIED, log 'SLA_MET' to Redis feed and exit cleanly.
-4. If status is still ASSIGNED to that same volunteer, log 'SLA_EXPIRED' alert to Redis feed (ready for Day 8 escalation).
+4. If status is still ASSIGNED to that same volunteer, log 'SLA_EXPIRED' and run the Escalation Agent
+   (releases ASSIGNED -> ASSESSED and reassigns the next nearest active volunteer with a fresh SLA).
 5. Always close the DB session inside 'with SessionLocal()' so connections never leak.
 """
 @celery_app.task(name="reclaim.check_pickup_sla")
 def check_pickup_sla(device_id: int, volunteer_email: str) -> dict:
-    """Verify whether the assigned volunteer completed QR/OTP handover before SLA expiry."""
+    """Verify pickup completion on deadline; auto-escalate to next volunteer if missed."""
     with SessionLocal() as db:
         device = db.get(Device, device_id)
         if device is None:
@@ -57,11 +59,21 @@ def check_pickup_sla(device_id: int, volunteer_email: str) -> dict:
                     device_id,
                     f"ALERT: Device #{device_id} SLA expired — {assigned.name} missed pickup window!",
                 )
+                esc_result = escalate_device_pickup(
+                    db=db,
+                    device_id=device_id,
+                    timed_out_volunteer_email=volunteer_email,
+                )
                 return {
                     "device_id": device_id,
                     "sla_met": False,
                     "expired": True,
                     "volunteer_email": volunteer_email,
+                    "escalation_outcome": esc_result["outcome"],
+                    "reassigned_to": esc_result.get("reassigned_volunteer"),
+                    "new_sla_task_id": esc_result.get("new_sla_task_id"),
+                    "escalation_count": esc_result.get("escalation_count"),
+                    "needs_admin": esc_result.get("needs_admin"),
                 }
 
         return {"device_id": device_id, "outcome": f"skipped_status_{device.status}"}
