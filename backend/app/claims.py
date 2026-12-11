@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.devices import get_device_or_404, serialize_device
 from app.models import User
-from app.redis_store import acquire_device_lock, get_pickup_sla, push_activity, set_pickup_sla
+from app.redis_store import (
+    acquire_device_lock,
+    get_pickup_sla,
+    push_activity,
+    set_escalation_window,
+    set_pickup_sla,
+)
 from app.schemas import ClaimPickupRequest
 from app.state_machine import transition_device
 from app.worker import check_pickup_sla
@@ -53,6 +59,7 @@ def claim_device_pickup(db: Session, device_id: int, payload: ClaimPickupRequest
         sla_seconds=payload.sla_seconds,
         task_id=task.id,
     )
+    set_escalation_window(device_id=device_id, sla_seconds=payload.sla_seconds)  # Reused if escalation fires
     push_activity(
         "CLAIMED",
         device_id,
