@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.devices import get_device_or_404, serialize_device
 from app.models import CampusLocation, CustodyEvent, Recycler, User
-from app.redis_store import clear_pickup_sla, push_activity
+from app.redis_store import clear_escalation_state, clear_pickup_sla, push_activity
 from app.schemas import CertifyRequest, PickupVerifyRequest
 from app.state_machine import canonical_timestamp, compute_event_hash, transition_device
 
@@ -105,6 +105,7 @@ def verify_pickup_handover(db: Session, device_id: int, payload: PickupVerifyReq
         photo_hash=proof_hash,
     )
     clear_pickup_sla(device.id)  # Stop SLA countdown in Redis now that pickup succeeded
+    clear_escalation_state(device.id)  # Clean up any prior escalation skip-list for this device
     push_activity("PICKED_UP", device.id, f"Device #{device.id} picked up by {actor.name} (QR/OTP verified).")
     return serialize_device(db, updated)
 
