@@ -163,6 +163,71 @@ def evaluate_recyclers(
 
 
 """
+Logic for _find_nearest_volunteer_by_geog():
+1. Query active volunteers who have a saved PostGIS GPS location.
+2. If exclude_user_ids is provided (e.g. volunteers who already missed SLA), exclude them with NOT IN.
+3. Order remaining volunteers nearest-first using GiST KNN (<->) from block_geog and limit to 1.
+4. Return a clean dict with volunteer id, name, email, distance_m, and geojson (or None if none available).
+"""
+def _find_nearest_volunteer_by_geog(
+    db: Session,
+    block_geog,
+    exclude_user_ids: list[int] | None = None,
+) -> dict | None:
+    """Shared PostGIS nearest-volunteer query supporting an exclusion list for escalation."""
+    filters = [
+        User.role == "volunteer",
+        User.is_active.is_(True),
+        User.location.is_not(None),
+    ]
+    if exclude_user_ids:
+        filters.append(User.id.notin_(exclude_user_ids))  # Skip volunteers who already missed this pickup
+
+    vol_row = db.execute(
+        select(
+            User,
+            func.round(func.ST_Distance(User.location, block_geog)).label("distance_m"),  # Exact meters
+            func.ST_AsGeoJSON(User.location).label("geojson"),
+        )
+        .where(*filters)
+        .order_by(User.location.op("<->")(block_geog))  # Fast index-ordered nearest neighbor
+        .limit(1)
+    ).first()
+
+    if not vol_row:
+        return None
+
+    vol_user, vol_dist_m, vol_geo_str = vol_row
+    return {
+        "id": vol_user.id,
+        "name": vol_user.name,
+        "email": vol_user.email,
+        "distance_m": int(vol_dist_m),
+        "geojson": _geojson_dict(vol_geo_str),
+    }
+
+
+"""
+Logic for find_nearest_volunteer():
+1. Fetch the CampusLocation row matching block_id.
+2. Build its PostGIS Geography expression via _block_point_expr().
+3. Call _find_nearest_volunteer_by_geog() excluding any skipped volunteer IDs.
+4. Return the next closest eligible volunteer dict (or None if everyone was skipped).
+"""
+def find_nearest_volunteer(
+    db: Session,
+    block_id: int,
+    exclude_user_ids: list[int] | None = None,
+) -> dict | None:
+    """Find the closest active volunteer to a campus block while skipping listed volunteer IDs."""
+    block = db.get(CampusLocation, block_id)
+    if block is None:
+        return None
+    _, block_geog = _block_point_expr(db, block)
+    return _find_nearest_volunteer_by_geog(db, block_geog, exclude_user_ids=exclude_user_ids)
+
+
+"""
 Logic for match_pickup_route():
 1. Look up the requested campus block and build its GeoJSON + PostGIS Geography SQL expression.
 2. Find the #1 closest active volunteer using GiST KNN (<->) and measure exact distance in meters.
@@ -186,28 +251,7 @@ def match_pickup_route(
     block_geo, block_geog = _block_point_expr(db, block)
 
     # Step A: Find closest active volunteer using GiST KNN (<->)
-    vol_row = db.execute(
-        select(
-            User,
-            func.round(func.ST_Distance(User.location, block_geog)).label("distance_m"),  # Exact meters
-            func.ST_AsGeoJSON(User.location).label("geojson"),
-        )
-        .where(User.role == "volunteer", User.is_active.is_(True), User.location.is_not(None))
-        .order_by(User.location.op("<->")(block_geog))  # Fast index-ordered nearest neighbor
-        .limit(1)  # Pick only the #1 closest volunteer
-    ).first()
-
-    volunteer = None
-    if vol_row:
-        vol_user, vol_dist_m, vol_geo_str = vol_row
-        vol_geo = _geojson_dict(vol_geo_str)
-        volunteer = {
-            "id": vol_user.id,
-            "name": vol_user.name,
-            "email": vol_user.email,
-            "distance_m": int(vol_dist_m),
-            "geojson": vol_geo,
-        }
+    volunteer = _find_nearest_volunteer_by_geog(db, block_geog)
 
     # Step B: Find closest COMPLIANT CPCB recycler within max_km
     rec_row = db.execute(
