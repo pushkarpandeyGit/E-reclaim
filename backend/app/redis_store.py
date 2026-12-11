@@ -128,3 +128,83 @@ def get_recent_activity(limit: int = 20) -> list[dict]:
     """Fetch recent live pickup & SLA events from Redis RAM."""
     raw_items = redis_client.lrange("activity:feed", 0, max(limit - 1, 0))
     return [json.loads(item) for item in raw_items]
+
+
+"""
+Logic for get_escalation_state():
+1. Look up 'escalation:state:{device_id}' in Redis RAM.
+2. If present, parse and return its skipped_volunteer_ids, escalation_count, sla_seconds, and needs_admin flags.
+3. Otherwise return clean default values (no skipped volunteers, 0 escalations, 1800s default SLA).
+"""
+def get_escalation_state(device_id: int) -> dict:
+    """Read current escalation skip-list and retry counter for a device from Redis."""
+    raw = redis_client.get(f"escalation:state:{device_id}")
+    if raw:
+        return json.loads(raw)
+    return {
+        "device_id": device_id,
+        "skipped_volunteer_ids": [],
+        "escalation_count": 0,
+        "sla_seconds": 1800,
+        "needs_admin": False,
+    }
+
+
+"""
+Logic for set_escalation_window():
+1. Read the current escalation snapshot (preserving any existing skip-list & count).
+2. Save the caller's sla_seconds (e.g. 15s demo or 1800s default) so auto-reassignment reuses the same window.
+3. Persist in Redis with a 24h TTL so stale escalation metadata cleans itself up automatically.
+"""
+def set_escalation_window(device_id: int, sla_seconds: int) -> None:
+    """Remember the active SLA window in Redis so Escalation Agent reuses it for the next volunteer."""
+    state = get_escalation_state(device_id)
+    state["sla_seconds"] = sla_seconds
+    state["needs_admin"] = False
+    redis_client.set(f"escalation:state:{device_id}", json.dumps(state), ex=86400)
+
+
+"""
+Logic for record_escalation_attempt():
+1. Load existing escalation state for device_id from Redis.
+2. Append skipped_volunteer_id uniquely to skipped_volunteer_ids so we never re-pick a no-show volunteer.
+3. Increment escalation_count when handing off to a new volunteer, or mark needs_admin if retries are exhausted.
+4. Save back to Redis (24h TTL) and return the updated dictionary.
+"""
+def record_escalation_attempt(
+    device_id: int,
+    skipped_volunteer_id: int | None,
+    sla_seconds: int,
+    increment_count: bool = True,
+    needs_admin: bool = False,
+) -> dict:
+    """Update the skip-list and escalation counter in Redis after a volunteer misses SLA."""
+    state = get_escalation_state(device_id)
+    skipped = list(state.get("skipped_volunteer_ids", []))
+    if skipped_volunteer_id is not None and skipped_volunteer_id not in skipped:
+        skipped.append(skipped_volunteer_id)
+
+    count = int(state.get("escalation_count", 0))
+    if increment_count:
+        count += 1
+
+    updated = {
+        "device_id": device_id,
+        "skipped_volunteer_ids": skipped,
+        "escalation_count": count,
+        "sla_seconds": sla_seconds,
+        "needs_admin": needs_admin,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    redis_client.set(f"escalation:state:{device_id}", json.dumps(updated), ex=86400)
+    return updated
+
+
+"""
+Logic for clear_escalation_state():
+1. Delete 'escalation:state:{device_id}' once the gadget is successfully picked up via QR/OTP.
+2. Keeps Redis tidy and resets skip history if needed later.
+"""
+def clear_escalation_state(device_id: int) -> None:
+    """Remove escalation tracking metadata once pickup handover succeeds."""
+    redis_client.delete(f"escalation:state:{device_id}")
