@@ -20,6 +20,7 @@ from app.devices import (
     list_devices,
     serialize_device,
 )
+from app.escalation import escalate_device_pickup, get_device_escalation_summary
 from app.handover import (
     certify_device,
     get_device_qr_info,
@@ -35,6 +36,9 @@ from app.schemas import (
     DeviceCreate,
     DeviceOut,
     DeviceTransitionRequest,
+    EscalateRequest,
+    EscalationOut,
+    EscalationStateOut,
     JobStatusOut,
     LivePickupOut,
     PickupVerifyRequest,
@@ -248,6 +252,31 @@ def recent_activity(limit: int = Query(default=20, ge=1, le=50)):
 def job_status(task_id: str):
     """Inspect status/result of a Celery background task by task_id."""
     return get_job_status(task_id)
+
+
+@app.post("/devices/{device_id}/escalate", response_model=EscalationOut)
+def escalate_pickup(
+    device_id: int,
+    payload: EscalateRequest | None = None,
+    db: Session = Depends(get_db),
+):
+    """Trigger Timed Escalation Agent manually (releases ASSIGNED -> ASSESSED and picks next volunteer)."""
+    req = payload or EscalateRequest()
+    return escalate_device_pickup(
+        db=db,
+        device_id=device_id,
+        actor_email=req.actor_email,
+        sla_seconds=req.sla_seconds,
+        max_escalations=req.max_escalations,
+        notes=req.notes,
+        raise_on_non_assigned=True,
+    )
+
+
+@app.get("/devices/{device_id}/escalations", response_model=EscalationStateOut)
+def escalation_status(device_id: int, db: Session = Depends(get_db)):
+    """Inspect escalation retry count, skipped no-show volunteers, and admin-alert status."""
+    return get_device_escalation_summary(db, device_id)
 
 
 @app.post("/health/worker")

@@ -158,3 +158,40 @@ class JobStatusOut(BaseModel):
     ready: bool
     result: Any = None
     error: str | None = None
+
+
+class EscalateRequest(BaseModel):
+    """Optional input JSON when triggering pickup escalation manually (e.g. Chaos Demo)."""
+
+    actor_email: str | None = Field(default=None, examples=["priya.vol@campus.edu"])
+    sla_seconds: int | None = Field(default=None, ge=5, le=7200)
+    max_escalations: int = Field(default=2, ge=1, le=5)
+    notes: str | None = Field(default=None, max_length=300)
+
+
+class EscalationOut(BaseModel):
+    """Result returned when Timed Escalation Agent reassigns or exhausts retries."""
+
+    device_id: int
+    outcome: str
+    previous_volunteer: str | None = None
+    reassigned_volunteer: str | None = None
+    reassigned_volunteer_email: str | None = None
+    escalation_count: int
+    skipped_volunteer_ids: list[int] = Field(default_factory=list)
+    needs_admin: bool = False
+    sla_seconds: int
+    new_sla_task_id: str | None = None
+    device: DeviceOut
+
+
+class EscalationStateOut(BaseModel):
+    """Current escalation skip-list and admin-alert snapshot for GET /devices/{id}/escalations."""
+
+    device_id: int
+    status: str
+    assigned_volunteer_name: str | None = None
+    escalation_count: int
+    skipped_volunteer_ids: list[int] = Field(default_factory=list)
+    sla_seconds: int
+    needs_admin: bool
