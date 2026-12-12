@@ -2,9 +2,11 @@
 # Background worker setup (Celery) — pulls scheduled jobs from Redis (like SLA countdown
 # checks and ping tests) and executes them asynchronously without blocking the API.
 
+import base64
 import os
 from celery import Celery
 from celery.result import AsyncResult
+from fastapi import HTTPException
 
 from app.db import SessionLocal
 from app.escalation import escalate_device_pickup  # Day 8 auto-reassignment agent
@@ -96,3 +98,53 @@ def get_job_status(task_id: str) -> dict:
         "result": res.result if res.ready() and not res.failed() else None,
         "error": str(res.result) if res.failed() else None,
     }
+
+
+"""
+Logic for inspect_device_photo_task():
+1. Decode base64 image bytes passed through Celery's Redis broker.
+2. Open a fresh Postgres session and invoke inspect_and_submit_device() (pHash + 2-Pass Gemini).
+3. Catch HTTPException cleanly (e.g. duplicate photo 409) so job status shows clean JSON instead of a crash.
+4. Close the DB session automatically on exit.
+"""
+@celery_app.task(name="reclaim.inspect_device_photo")
+def inspect_device_photo_task(
+    student_email: str,
+    block_code: str,
+    image_b64: str,
+    filename: str | None = None,
+    notes: str | None = None,
+) -> dict:
+    """Run Day 9 pHash + 2-Pass Gemini Vision inspection asynchronously in reclaim-worker."""
+    from app.vision_agent import inspect_and_submit_device
+
+    image_bytes = base64.b64decode(image_b64.encode("ascii"))
+    with SessionLocal() as db:
+        try:
+            result = inspect_and_submit_device(
+                db=db,
+                student_email=student_email,
+                block_code=block_code,
+                image_bytes=image_bytes,
+                filename=filename,
+                notes=notes,
+            )
+            # Strip nested datetime objects from Celery JSON payload or convert device ID/status cleanly
+            device_info = result.get("device") or {}
+            return {
+                "accepted": result["accepted"],
+                "device_id": device_info.get("id"),
+                "device_status": device_info.get("status"),
+                "image_phash": result["image_phash"],
+                "final_category": result["final_category"],
+                "final_condition": result["final_condition"],
+                "override_applied": result["override_applied"],
+                "reason": result["reason"],
+                "confidence": result["confidence"],
+            }
+        except HTTPException as exc:
+            return {
+                "accepted": False,
+                "status_code": exc.status_code,
+                "error": exc.detail,
+            }

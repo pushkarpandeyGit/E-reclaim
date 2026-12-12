@@ -195,3 +195,27 @@ class EscalationStateOut(BaseModel):
     skipped_volunteer_ids: list[int] = Field(default_factory=list)
     sla_seconds: int
     needs_admin: bool
+
+
+class VisionInspectionOut(BaseModel):
+    """Result returned by Day 9 photo inspection pipeline (pHash + Pass 1 + Pass 2)."""
+
+    accepted: bool
+    image_phash: str
+    duplicate_of_device_id: int | None = None
+    pass1_category: str | None = None
+    pass1_condition: str | None = None
+    final_category: str | None = None
+    final_condition: str | None = None
+    override_applied: bool = False
+    reason: str
+    confidence: float
+    device: DeviceOut
+
+
+class AsyncVisionJobOut(BaseModel):
+    """Response returned when queueing photo inspection asynchronously on Celery."""
+
+    task_id: str
+    status: str
+    message: str

@@ -3,9 +3,10 @@
 # serves spatial routing & compliance endpoints, and queues Celery worker jobs.
 
 from contextlib import asynccontextmanager  # Runs setup once when FastAPI boots
+import base64
 import os  # Reads environment variables injected by Docker Compose
 from typing import Literal
-from fastapi import Depends, FastAPI, HTTPException, Query, Response  # Core API tools + query/image responses
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile  # Core API tools + uploads
 from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) call API (:8000)
 import redis  # Python client for Redis container
 from sqlalchemy import text  # Safe raw SQL runner
@@ -30,6 +31,7 @@ from app.handover import (
 from app.redis_store import get_recent_activity
 from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
 from app.schemas import (
+    AsyncVisionJobOut,
     CertifyRequest,
     ClaimPickupOut,
     ClaimPickupRequest,
@@ -43,9 +45,11 @@ from app.schemas import (
     LivePickupOut,
     PickupVerifyRequest,
     VerifyChainOut,
+    VisionInspectionOut,
 )  # Pydantic validation schemas
 from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
-from app.worker import get_job_status, ping_task  # Background Celery tasks & status reader
+from app.vision_agent import inspect_and_submit_device
+from app.worker import get_job_status, inspect_device_photo_task, ping_task  # Background Celery tasks & status reader
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 redis_client = redis.from_url(REDIS_URL, decode_responses=True)
@@ -152,6 +156,56 @@ def routing_match(
     if result is None:
         raise HTTPException(status_code=404, detail=f"Block '{block_code}' not found")
     return result
+
+
+@app.post("/devices/inspect", response_model=VisionInspectionOut)
+async def inspect_device_photo(
+    student_email: str = Form(..., examples=["aarav@campus.edu"]),
+    block_code: str = Form(..., examples=["D1"]),
+    notes: str | None = Form(default=None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Upload gadget photo -> pHash duplicate shield -> 2-Pass Gemini Vision -> auto ASSESSED or REJECTED."""
+    image_bytes = await file.read()
+    if len(image_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image too large (max 10 MB).")
+    return inspect_and_submit_device(
+        db=db,
+        student_email=student_email,
+        block_code=block_code,
+        image_bytes=image_bytes,
+        filename=file.filename,
+        notes=notes,
+    )
+
+
+@app.post("/devices/inspect/async", response_model=AsyncVisionJobOut)
+async def inspect_device_photo_async(
+    student_email: str = Form(..., examples=["aarav@campus.edu"]),
+    block_code: str = Form(..., examples=["D1"]),
+    notes: str | None = Form(default=None),
+    file: UploadFile = File(...),
+):
+    """Queue pHash + 2-Pass Gemini Vision inspection on Celery worker and return task_id."""
+    image_bytes = await file.read()
+    if len(image_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image too large (max 10 MB).")
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    b64_str = base64.b64encode(image_bytes).decode("ascii")
+    task = inspect_device_photo_task.delay(
+        student_email=student_email,
+        block_code=block_code,
+        image_b64=b64_str,
+        filename=file.filename,
+        notes=notes,
+    )
+    return {
+        "task_id": task.id,
+        "status": "QUEUED",
+        "message": "Photo inspection queued on Celery worker; poll GET /jobs/{task_id} for verdict.",
+    }
 
 
 @app.post("/devices", response_model=DeviceOut, status_code=201)

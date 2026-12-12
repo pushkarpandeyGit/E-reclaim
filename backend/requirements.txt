@@ -11,3 +11,6 @@ redis               # Lets Python talk to our Redis container (locks & live stat
 celery              # Runs background jobs (AI checks & missed-pickup timers) via Redis
 pydantic-settings   # Helps load and validate settings from .env cleanly
 qrcode[pil]         # Generates scannable PNG QR codes for student pickup handovers
+google-genai>=2.30.1  # Official Gemini Interactions SDK (multimodal vision + structured JSON)
+imagehash           # Computes perceptual image hashes (pHash) for duplicate photo shield
+python-multipart    # Enables FastAPI file uploads (UploadFile / Form) for gadget photos
