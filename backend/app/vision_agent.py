@@ -7,6 +7,7 @@ import base64
 import io
 import os
 import secrets
+import time
 from typing import Literal
 
 from fastapi import HTTPException
@@ -73,7 +74,7 @@ Logic for prepare_image_and_phash():
 4. Return (phash_hex, normalized_bytes, mime_type); raise 400 if bytes are not an image.
 """
 def prepare_image_and_phash(image_bytes: bytes) -> tuple[str, bytes, str]:
-    """Validate uploaded image bytes, compute 64-bit pHash, and normalize MIME bytes for Gemini."""
+    """Validate uploaded image bytes, compute 64-bit pHash, and resize oversized photos for Gemini."""
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
 
@@ -87,12 +88,14 @@ def prepare_image_and_phash(image_bytes: bytes) -> tuple[str, bytes, str]:
     phash_hex = str(imagehash.phash(img))  # 16-char hex fingerprint (64 bits)
 
     fmt = (img.format or "").upper()
-    if fmt in _FORMAT_TO_MIME:
+    if fmt in _FORMAT_TO_MIME and max(img.size) <= 1024 and len(image_bytes) <= 600_000:
         return phash_hex, image_bytes, _FORMAT_TO_MIME[fmt]
 
-    # Re-encode unusual formats (TIFF/BMP/etc.) cleanly as JPEG
+    # Downscale large camera photos / unusual formats to crisp <=1024px JPEG (~100KB) so Gemini uploads stay fast
+    resized = img.convert("RGB")
+    resized.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=90)
+    resized.save(buf, format="JPEG", quality=85)
     return phash_hex, buf.getvalue(), "image/jpeg"
 
 
@@ -152,26 +155,35 @@ def _call_gemini_vision_json(
     mime_type: str,
     schema_cls: type[BaseModel],
 ):
-    """Shared Gemini Interactions helper for structured multimodal JSON passes."""
+    """Shared Gemini Interactions helper for structured multimodal JSON passes with disconnect retry."""
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
-    try:
-        interaction = client.interactions.create(
-            model=_get_gemini_model(),
-            input=[
-                {"type": "text", "text": prompt},
-                {"type": "image", "data": b64_image, "mime_type": mime_type},
-            ],
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": schema_cls.model_json_schema(),
-            },
-        )
-        return schema_cls.model_validate_json(interaction.output_text)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Gemini Vision API call failed: {exc}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            interaction = client.interactions.create(
+                model=_get_gemini_model(),
+                input=[
+                    {"type": "text", "text": prompt},
+                    {"type": "image", "data": b64_image, "mime_type": mime_type},
+                ],
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema_cls.model_json_schema(),
+                },
+            )
+            return schema_cls.model_validate_json(interaction.output_text)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc).lower()
+            is_transient = any(w in msg for w in ("disconnect", "timeout", "timed out", "connection", "reset", "503", "429"))
+            if is_transient and attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+                continue
+            break
+    raise HTTPException(status_code=502, detail=f"Gemini Vision API call failed: {last_exc}") from last_exc
 
 
 def _run_pass1_classifier(
