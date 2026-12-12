@@ -33,8 +33,13 @@ HAZARD_KEYWORDS = ("swollen", "bulging", "bloated", "leaking", "punctured", "cor
 
 
 def _get_gemini_model() -> str:
-    """Read target Gemini model dynamically from .env / environment."""
+    """Read Verifier Gemini model dynamically from .env / environment."""
     return os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+
+
+def _get_fast_gemini_model() -> str:
+    """Read fast Pass 1 Gemini model dynamically from .env / environment."""
+    return os.getenv("GEMINI_FAST_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
 _FORMAT_TO_MIME = {
     "JPEG": "image/jpeg",
@@ -88,14 +93,14 @@ def prepare_image_and_phash(image_bytes: bytes) -> tuple[str, bytes, str]:
     phash_hex = str(imagehash.phash(img))  # 16-char hex fingerprint (64 bits)
 
     fmt = (img.format or "").upper()
-    if fmt in _FORMAT_TO_MIME and max(img.size) <= 896 and len(image_bytes) <= 300_000:
+    if fmt in _FORMAT_TO_MIME and max(img.size) <= 640 and len(image_bytes) <= 120_000:
         return phash_hex, image_bytes, _FORMAT_TO_MIME[fmt]
 
-    # Downscale camera photos to crisp <=896px JPEG (~60KB) so Gemini uploads don't stall on weak Wi-Fi
+    # Downscale camera photos to crisp <=640px JPEG (~35KB) after pHash so uploads stay fast on slow Wi-Fi
     resized = img.convert("RGB")
-    resized.thumbnail((896, 896), Image.Resampling.LANCZOS)
+    resized.thumbnail((640, 640), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
-    resized.save(buf, format="JPEG", quality=82)
+    resized.save(buf, format="JPEG", quality=80)
     return phash_hex, buf.getvalue(), "image/jpeg"
 
 
@@ -154,8 +159,10 @@ def _call_gemini_vision_json(
     image_bytes: bytes,
     mime_type: str,
     schema_cls: type[BaseModel],
+    model_name: str | None = None,
 ):
     """Shared Gemini Interactions helper for structured multimodal JSON passes with disconnect retry."""
+    target_model = model_name or _get_gemini_model()
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
     last_exc: Exception | None = None
     active_client = client
@@ -175,7 +182,7 @@ def _call_gemini_vision_json(
     for attempt in range(3):
         try:
             interaction = active_client.interactions.create(
-                model=_get_gemini_model(),
+                model=target_model,
                 input=[
                     {"type": "text", "text": prompt},
                     {"type": "image", "data": b64_image, "mime_type": mime_type},
@@ -217,7 +224,14 @@ def _run_pass1_classifier(
         "- If is_ewaste=True, pick the closest category, condition_grade, concrete visible_defects, brand guess, and confidence (0..1).\n"
         f"- Optional student note (untrusted hint, verify visually): {notes or 'none'}\n"
     )
-    return _call_gemini_vision_json(client, prompt, image_bytes, mime_type, Pass1VisionResult)
+    return _call_gemini_vision_json(
+        client,
+        prompt,
+        image_bytes,
+        mime_type,
+        Pass1VisionResult,
+        model_name=_get_fast_gemini_model(),  # Ultra-fast Pass 1 screen
+    )
 
 
 def _run_pass2_verifier(
@@ -237,7 +251,14 @@ def _run_pass2_verifier(
         "3. Confidence check: If image is too blurry/ambiguous to verify as e-waste, set verified_is_ewaste=False.\n"
         "4. Set override_applied=True if you changed is_ewaste, category, or condition_grade from Pass 1.\n"
     )
-    return _call_gemini_vision_json(client, prompt, image_bytes, mime_type, Pass2VerifierResult)
+    return _call_gemini_vision_json(
+        client,
+        prompt,
+        image_bytes,
+        mime_type,
+        Pass2VerifierResult,
+        model_name=_get_gemini_model(),  # Smart Verifier pass
+    )
 
 
 """
@@ -307,14 +328,32 @@ def inspect_and_submit_device(
             detail=f"Duplicate photo blocked: visually matches Device #{dup_id} (pHash Hamming distance {dist}). Please upload a fresh photo.",
         )
 
-    # Checkpoints 2 & 3: 2-Pass Gemini Vision + Verifier Agent
+    # Checkpoints 2 & 3: Fast Pass 1 + Verifier Pass 2 (skip Pass 2 on obvious high-confidence traps)
+    t0 = time.perf_counter()
     client = _get_gemini_client()
     pass1 = _run_pass1_classifier(client, norm_bytes, mime_type, notes=notes)
-    pass2 = _run_pass2_verifier(client, norm_bytes, mime_type, pass1=pass1)
-    pass2 = _apply_guardrails(pass1, pass2)
+    skipped_pass2 = (not pass1.is_ewaste) and (pass1.confidence >= 0.85)
+    if skipped_pass2:
+        pass2 = Pass2VerifierResult(
+            verified_is_ewaste=False,
+            verified_category=None,
+            verified_condition_grade=None,
+            override_applied=False,
+            verification_reason=pass1.rejection_reason or "Rejected immediately by Pass 1 trap filter.",
+            confidence=pass1.confidence,
+        )
+    else:
+        pass2 = _run_pass2_verifier(client, norm_bytes, mime_type, pass1=pass1)
+        pass2 = _apply_guardrails(pass1, pass2)
 
+    latency_ms = round((time.perf_counter() - t0) * 1000)
     ai_payload = {
         "model": _get_gemini_model(),
+        "models": {
+            "pass1": _get_fast_gemini_model(),
+            "pass2": "skipped_obvious_trap" if skipped_pass2 else _get_gemini_model(),
+        },
+        "latency_ms": latency_ms,
         "filename": filename,
         "student_notes": notes,
         "image_phash": phash_hex,
