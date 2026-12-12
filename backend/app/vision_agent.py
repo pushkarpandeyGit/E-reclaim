@@ -88,14 +88,14 @@ def prepare_image_and_phash(image_bytes: bytes) -> tuple[str, bytes, str]:
     phash_hex = str(imagehash.phash(img))  # 16-char hex fingerprint (64 bits)
 
     fmt = (img.format or "").upper()
-    if fmt in _FORMAT_TO_MIME and max(img.size) <= 1024 and len(image_bytes) <= 600_000:
+    if fmt in _FORMAT_TO_MIME and max(img.size) <= 896 and len(image_bytes) <= 300_000:
         return phash_hex, image_bytes, _FORMAT_TO_MIME[fmt]
 
-    # Downscale large camera photos / unusual formats to crisp <=1024px JPEG (~100KB) so Gemini uploads stay fast
+    # Downscale camera photos to crisp <=896px JPEG (~60KB) so Gemini uploads don't stall on weak Wi-Fi
     resized = img.convert("RGB")
-    resized.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+    resized.thumbnail((896, 896), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
-    resized.save(buf, format="JPEG", quality=85)
+    resized.save(buf, format="JPEG", quality=82)
     return phash_hex, buf.getvalue(), "image/jpeg"
 
 
@@ -158,9 +158,23 @@ def _call_gemini_vision_json(
     """Shared Gemini Interactions helper for structured multimodal JSON passes with disconnect retry."""
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
     last_exc: Exception | None = None
+    active_client = client
+    transient_markers = (
+        "disconnect",
+        "timeout",
+        "timed out",
+        "connection",
+        "reset",
+        "eof",
+        "ssl",
+        "protocol",
+        "broken pipe",
+        "503",
+        "429",
+    )
     for attempt in range(3):
         try:
-            interaction = client.interactions.create(
+            interaction = active_client.interactions.create(
                 model=_get_gemini_model(),
                 input=[
                     {"type": "text", "text": prompt},
@@ -178,9 +192,9 @@ def _call_gemini_vision_json(
         except Exception as exc:
             last_exc = exc
             msg = str(exc).lower()
-            is_transient = any(w in msg for w in ("disconnect", "timeout", "timed out", "connection", "reset", "503", "429"))
-            if is_transient and attempt < 2:
+            if any(w in msg for w in transient_markers) and attempt < 2:
                 time.sleep(1.0 * (attempt + 1))
+                active_client = _get_gemini_client()  # Fresh TLS connection instead of broken keep-alive socket
                 continue
             break
     raise HTTPException(status_code=502, detail=f"Gemini Vision API call failed: {last_exc}") from last_exc
