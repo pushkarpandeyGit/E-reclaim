@@ -26,10 +26,14 @@ from app.state_machine import record_custody_event, transition_device
 AllowedCategory = Literal["phone", "laptop", "charger", "audio", "battery", "lab_gear"]
 AllowedCondition = Literal["working", "repairable", "scrap", "hazardous"]
 
-DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 PHASH_MAX_DISTANCE = 6  # <= 6 differing bits out of 64 (~90%+ visual similarity) flags duplicates
 MIN_EWASTE_CONFIDENCE = 0.45
 HAZARD_KEYWORDS = ("swollen", "bulging", "bloated", "leaking", "punctured", "corroded", "burnt", "spark")
+
+
+def _get_gemini_model() -> str:
+    """Read target Gemini model dynamically from .env / environment."""
+    return os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
 _FORMAT_TO_MIME = {
     "JPEG": "image/jpeg",
@@ -152,7 +156,7 @@ def _call_gemini_vision_json(
     b64_image = base64.b64encode(image_bytes).decode("utf-8")
     try:
         interaction = client.interactions.create(
-            model=DEFAULT_GEMINI_MODEL,
+            model=_get_gemini_model(),
             input=[
                 {"type": "text", "text": prompt},
                 {"type": "image", "data": b64_image, "mime_type": mime_type},
@@ -284,7 +288,7 @@ def inspect_and_submit_device(
     pass2 = _apply_guardrails(pass1, pass2)
 
     ai_payload = {
-        "model": DEFAULT_GEMINI_MODEL,
+        "model": _get_gemini_model(),
         "filename": filename,
         "student_notes": notes,
         "image_phash": phash_hex,
