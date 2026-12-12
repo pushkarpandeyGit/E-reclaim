@@ -11,8 +11,8 @@ WORKDIR /app
 # Copy only requirements.txt first (Docker caches pip install unless packages change!)
 COPY requirements.txt .
 
-# Install Python libraries without saving temporary pip cache files
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python libraries with a higher timeout/retry guard for large wheels on slow Wi-Fi
+RUN pip install --no-cache-dir --default-timeout=180 --retries=5 -r requirements.txt
 
 # Copy the rest of our backend code into /app
 COPY . .
