@@ -1,0 +1,902 @@
+[
+  {
+    "id": "phone_01",
+    "rel_path": "phone/phone_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_02",
+    "rel_path": "phone/phone_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_03",
+    "rel_path": "phone/phone_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_04",
+    "rel_path": "phone/phone_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_05",
+    "rel_path": "phone/phone_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_06",
+    "rel_path": "phone/phone_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_07",
+    "rel_path": "phone/phone_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_08",
+    "rel_path": "phone/phone_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_09",
+    "rel_path": "phone/phone_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "phone_10",
+    "rel_path": "phone/phone_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_01",
+    "rel_path": "laptop/laptop_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_02",
+    "rel_path": "laptop/laptop_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_03",
+    "rel_path": "laptop/laptop_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_04",
+    "rel_path": "laptop/laptop_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_05",
+    "rel_path": "laptop/laptop_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_06",
+    "rel_path": "laptop/laptop_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_07",
+    "rel_path": "laptop/laptop_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_08",
+    "rel_path": "laptop/laptop_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_09",
+    "rel_path": "laptop/laptop_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "laptop_10",
+    "rel_path": "laptop/laptop_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_01",
+    "rel_path": "charger/charger_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_02",
+    "rel_path": "charger/charger_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_03",
+    "rel_path": "charger/charger_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_04",
+    "rel_path": "charger/charger_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_05",
+    "rel_path": "charger/charger_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_06",
+    "rel_path": "charger/charger_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_07",
+    "rel_path": "charger/charger_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_08",
+    "rel_path": "charger/charger_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_09",
+    "rel_path": "charger/charger_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "charger_10",
+    "rel_path": "charger/charger_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_01",
+    "rel_path": "audio/audio_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_02",
+    "rel_path": "audio/audio_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_03",
+    "rel_path": "audio/audio_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_04",
+    "rel_path": "audio/audio_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_05",
+    "rel_path": "audio/audio_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_06",
+    "rel_path": "audio/audio_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_07",
+    "rel_path": "audio/audio_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_08",
+    "rel_path": "audio/audio_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_09",
+    "rel_path": "audio/audio_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "audio_10",
+    "rel_path": "audio/audio_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_01",
+    "rel_path": "battery/battery_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_02",
+    "rel_path": "battery/battery_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_03",
+    "rel_path": "battery/battery_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_04",
+    "rel_path": "battery/battery_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_05",
+    "rel_path": "battery/battery_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_06",
+    "rel_path": "battery/battery_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_07",
+    "rel_path": "battery/battery_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_08",
+    "rel_path": "battery/battery_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_09",
+    "rel_path": "battery/battery_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "battery_10",
+    "rel_path": "battery/battery_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_01",
+    "rel_path": "lab_gear/lab_gear_01.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_02",
+    "rel_path": "lab_gear/lab_gear_02.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_03",
+    "rel_path": "lab_gear/lab_gear_03.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_04",
+    "rel_path": "lab_gear/lab_gear_04.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_05",
+    "rel_path": "lab_gear/lab_gear_05.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_06",
+    "rel_path": "lab_gear/lab_gear_06.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_07",
+    "rel_path": "lab_gear/lab_gear_07.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_08",
+    "rel_path": "lab_gear/lab_gear_08.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_09",
+    "rel_path": "lab_gear/lab_gear_09.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "lab_gear_10",
+    "rel_path": "lab_gear/lab_gear_10.jpg",
+    "group": "gadget",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_01",
+    "rel_path": "trap_real/trap_real_01.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_02",
+    "rel_path": "trap_real/trap_real_02.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_03",
+    "rel_path": "trap_real/trap_real_03.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_04",
+    "rel_path": "trap_real/trap_real_04.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_05",
+    "rel_path": "trap_real/trap_real_05.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_06",
+    "rel_path": "trap_real/trap_real_06.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_07",
+    "rel_path": "trap_real/trap_real_07.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_08",
+    "rel_path": "trap_real/trap_real_08.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_09",
+    "rel_path": "trap_real/trap_real_09.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_10",
+    "rel_path": "trap_real/trap_real_10.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_11",
+    "rel_path": "trap_real/trap_real_11.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_12",
+    "rel_path": "trap_real/trap_real_12.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_13",
+    "rel_path": "trap_real/trap_real_13.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_14",
+    "rel_path": "trap_real/trap_real_14.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_15",
+    "rel_path": "trap_real/trap_real_15.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_16",
+    "rel_path": "trap_real/trap_real_16.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_17",
+    "rel_path": "trap_real/trap_real_17.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_18",
+    "rel_path": "trap_real/trap_real_18.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_19",
+    "rel_path": "trap_real/trap_real_19.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_real_20",
+    "rel_path": "trap_real/trap_real_20.jpg",
+    "group": "trap_real",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_fake_01",
+    "rel_path": "trap_fake/trap_fake_01.jpg",
+    "group": "trap_fake",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_fake_02",
+    "rel_path": "trap_fake/trap_fake_02.jpg",
+    "group": "trap_fake",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_fake_03",
+    "rel_path": "trap_fake/trap_fake_03.jpg",
+    "group": "trap_fake",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_fake_04",
+    "rel_path": "trap_fake/trap_fake_04.jpg",
+    "group": "trap_fake",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "trap_fake_05",
+    "rel_path": "trap_fake/trap_fake_05.png",
+    "group": "trap_fake",
+    "expected_ewaste": false,
+    "expected_category": null,
+    "expected_duplicate_of": null,
+    "transform": null
+  },
+  {
+    "id": "dup_01",
+    "rel_path": "duplicates/dup_01_phone_01_crop_94.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": "phone/phone_01.jpg",
+    "transform": "crop_94"
+  },
+  {
+    "id": "dup_02",
+    "rel_path": "duplicates/dup_02_phone_05_jpeg_70.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": "phone/phone_05.jpg",
+    "transform": "jpeg_70"
+  },
+  {
+    "id": "dup_03",
+    "rel_path": "duplicates/dup_03_phone_10_bright_108.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "phone",
+    "expected_duplicate_of": "phone/phone_10.jpg",
+    "transform": "bright_108"
+  },
+  {
+    "id": "dup_04",
+    "rel_path": "duplicates/dup_04_laptop_01_crop_92.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": "laptop/laptop_01.jpg",
+    "transform": "crop_92"
+  },
+  {
+    "id": "dup_05",
+    "rel_path": "duplicates/dup_05_laptop_04_resize_85.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": "laptop/laptop_04.jpg",
+    "transform": "resize_85"
+  },
+  {
+    "id": "dup_06",
+    "rel_path": "duplicates/dup_06_laptop_08_jpeg_65.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "laptop",
+    "expected_duplicate_of": "laptop/laptop_08.jpg",
+    "transform": "jpeg_65"
+  },
+  {
+    "id": "dup_07",
+    "rel_path": "duplicates/dup_07_charger_01_crop_94.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": "charger/charger_01.jpg",
+    "transform": "crop_94"
+  },
+  {
+    "id": "dup_08",
+    "rel_path": "duplicates/dup_08_charger_05_bright_108.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": "charger/charger_05.jpg",
+    "transform": "bright_108"
+  },
+  {
+    "id": "dup_09",
+    "rel_path": "duplicates/dup_09_charger_09_jpeg_70.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "charger",
+    "expected_duplicate_of": "charger/charger_09.jpg",
+    "transform": "jpeg_70"
+  },
+  {
+    "id": "dup_10",
+    "rel_path": "duplicates/dup_10_audio_02_crop_94.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": "audio/audio_02.jpg",
+    "transform": "crop_94"
+  },
+  {
+    "id": "dup_11",
+    "rel_path": "duplicates/dup_11_audio_07_resize_85.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "audio",
+    "expected_duplicate_of": "audio/audio_07.jpg",
+    "transform": "resize_85"
+  },
+  {
+    "id": "dup_12",
+    "rel_path": "duplicates/dup_12_battery_01_crop_92.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": "battery/battery_01.jpg",
+    "transform": "crop_92"
+  },
+  {
+    "id": "dup_13",
+    "rel_path": "duplicates/dup_13_battery_06_jpeg_70.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "battery",
+    "expected_duplicate_of": "battery/battery_06.jpg",
+    "transform": "jpeg_70"
+  },
+  {
+    "id": "dup_14",
+    "rel_path": "duplicates/dup_14_lab_gear_01_crop_94.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": "lab_gear/lab_gear_01.jpg",
+    "transform": "crop_94"
+  },
+  {
+    "id": "dup_15",
+    "rel_path": "duplicates/dup_15_lab_gear_05_bright_108.jpg",
+    "group": "duplicate",
+    "expected_ewaste": true,
+    "expected_category": "lab_gear",
+    "expected_duplicate_of": "lab_gear/lab_gear_05.jpg",
+    "transform": "bright_108"
+  }
+]

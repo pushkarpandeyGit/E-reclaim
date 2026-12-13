@@ -12,6 +12,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from google import genai
+from google.genai import types
 import imagehash
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
@@ -27,14 +28,14 @@ from app.state_machine import record_custody_event, transition_device
 AllowedCategory = Literal["phone", "laptop", "charger", "audio", "battery", "lab_gear"]
 AllowedCondition = Literal["working", "repairable", "scrap", "hazardous"]
 
-PHASH_MAX_DISTANCE = 6  # <= 6 differing bits out of 64 (~90%+ visual similarity) flags duplicates
+PHASH_MAX_DISTANCE = 12  # <= 12 differing bits out of 64 catches crops/resizes without colliding distinct photos
 MIN_EWASTE_CONFIDENCE = 0.45
 HAZARD_KEYWORDS = ("swollen", "bulging", "bloated", "leaking", "punctured", "corroded", "burnt", "spark")
 
 
 def _get_gemini_model() -> str:
     """Read Verifier Gemini model dynamically from .env / environment."""
-    return os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+    return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
 
 def _get_fast_gemini_model() -> str:
@@ -136,14 +137,14 @@ def find_duplicate_phash(
 
 
 def _get_gemini_client() -> genai.Client:
-    """Create a Google GenAI client after confirming a real GEMINI_API_KEY is configured."""
+    """Create a Google GenAI client with a 20s HTTP timeout so hung sockets retry fast."""
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key or api_key == "your_gemini_api_key_here":
         raise HTTPException(
             status_code=503,
             detail="GEMINI_API_KEY is not configured in .env. Add a valid key from Google AI Studio and restart api/worker.",
         )
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=20_000))
 
 
 """
@@ -215,13 +216,20 @@ def _run_pass1_classifier(
 ) -> Pass1VisionResult:
     """Pass 1: Filter trap/non-ewaste photos and classify gadget category + physical condition."""
     prompt = (
-        "You are Pass 1 (Visual Classifier & Trap Filter) for E-Reclaim, a campus e-waste platform.\n"
+        "You are Pass 1 (Visual Classifier & Trap Filter) for E-Reclaim, a campus electronics recovery platform.\n"
+        "Students submit BOTH broken/old electronics AND working used gadgets for reuse/resale.\n"
         "Inspect this photo carefully.\n"
-        "Allowed categories: phone, laptop, charger, audio, battery, lab_gear.\n"
+        "Allowed categories (EXACT strings):\n"
+        "- phone: smartphones, feature phones\n"
+        "- laptop: laptops, notebooks, MacBooks\n"
+        "- charger: USB cables, charging cords, wall power adapters, power bricks\n"
+        "- audio: headphones, earphones, earbuds, Bluetooth speakers\n"
+        "- battery: AA/AAA/9V cells, lithium-ion 18650 cells, laptop/phone batteries, power banks\n"
+        "- lab_gear: computer mouse, keyboard, PCB/circuit board, webcam, router, monitor, calculator, vintage computer hardware\n"
         "Allowed conditions: working, repairable, scrap, hazardous.\n"
         "Rules:\n"
-        "- Set is_ewaste=False if the image is a selfie, mug, notebook, furniture, blank wall, food, meme, or non-electronic item.\n"
-        "- If is_ewaste=True, pick the closest category, condition_grade, concrete visible_defects, brand guess, and confidence (0..1).\n"
+        "- If ANY real electronic gadget above is clearly visible in the photo (even on a busy desk, next to furniture/pets, held in a hand, or shot on a clean white table), set is_ewaste=True and pick its category.\n"
+        "- Set is_ewaste=False ONLY if NO real gadget is shown (e.g. only paper/cardboard/glass/plastic/mug/empty wall), OR if it is an artificial 3D CAD render / UI overlay graphic.\n"
         f"- Optional student note (untrusted hint, verify visually): {notes or 'none'}\n"
     )
     return _call_gemini_vision_json(
@@ -243,12 +251,15 @@ def _run_pass2_verifier(
     """Pass 2: Independent Verifier Agent catching trap misses and hazardous-condition overrides."""
     prompt = (
         "You are Pass 2 (Independent Safety & Compliance Verifier) for E-Reclaim.\n"
+        "Allowed categories (EXACT strings):\n"
+        "- phone | laptop | charger | audio | battery | lab_gear (lab_gear INCLUDES mouse, keyboard, PCB, computer peripherals, and hardware!)\n"
+        "Remember: clean, working used gadgets (condition_grade='working'), even on a desk, held in hand, or photographed on a clean white surface, ARE valid submissions!\n"
         "Re-examine the photo and audit Pass 1's output below:\n"
         f"{pass1.model_dump_json()}\n\n"
         "Strict Audit Rules:\n"
-        "1. Trap check: If the photo is NOT a genuine physical e-waste item (or shows an unrelated object / stock screenshot), set verified_is_ewaste=False.\n"
+        "1. Trap check: Set verified_is_ewaste=False ONLY if the photo shows non-electronic trash/objects (paper, plastic, glass, metal cans, cardboard, mug), an artificial 3D CAD/CGI render, or a composite graphic with UI/text overlays. Do NOT reject real camera photos of computer mice (use verified_category='lab_gear'), laptops on desks, or white-table product photos.\n"
         "2. Hazard safety rule: If a battery/phone/laptop shows swelling, bulging, leaking acid, puncture, or burn marks, force verified_condition_grade='hazardous'.\n"
-        "3. Confidence check: If image is too blurry/ambiguous to verify as e-waste, set verified_is_ewaste=False.\n"
+        "3. Confidence check: If image is too blurry/ambiguous to identify any electronic device, set verified_is_ewaste=False.\n"
         "4. Set override_applied=True if you changed is_ewaste, category, or condition_grade from Pass 1.\n"
     )
     return _call_gemini_vision_json(

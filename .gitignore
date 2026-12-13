@@ -31,3 +31,6 @@ Thumbs.db
 
 # Personal learning notes (kept local only per your request)
 CHEATSHEET.md
+
+# Day 10 benchmark image binaries (keep labels.json, scripts, and scorecard on GitHub)
+backend/benchmark/photos/
