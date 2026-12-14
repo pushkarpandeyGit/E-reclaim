@@ -1,78 +1,218 @@
-// What this file does in E-Reclaim:
-// Main React screen (Day 2 version) — checks live connection to FastAPI, Postgres (PostGIS),
-// Redis, and lets you test the background Celery worker from the browser.
+import { useCallback, useEffect, useState } from 'react';
+import {
+  fetchDevices,
+  fetchLocations,
+  fetchRecyclers,
+  fetchStudents,
+  fetchVolunteers,
+} from './api';
+import AuthModal from './components/AuthModal';
+import Footer from './components/Footer';
+import HeroSection from './components/HeroSection';
+import Navbar from './components/Navbar';
+import ScrollStages3D from './components/ScrollStages3D';
+import StudentInspectWorkspace from './components/StudentInspectWorkspace';
+import VolunteerWorkspace from './components/VolunteerWorkspace';
 
-import { useEffect, useState } from 'react' // React hooks for storing state & running code on page load
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000' // Reads API URL injected by Docker Compose
+const SECTION_DOM_IDS = {
+  overview: 'overview-section',
+  student: 'student-section',
+  volunteer: 'volunteer-section',
+};
 
 export default function App() {
-  const [health, setHealth] = useState(null) // Stores JSON returned from GET /health
-  const [workerReply, setWorkerReply] = useState(null) // Stores reply from POST /health/worker
-  const [error, setError] = useState(null) // Stores error message if API is unreachable
+  const [currentPage, setCurrentPage] = useState('overview');
+  const [authRole, setAuthRole] = useState(
+    () => window.localStorage.getItem('ereclaim_role') || 'student'
+  );
+  const [activeStudentEmail, setActiveStudentEmail] = useState(
+    () => window.localStorage.getItem('ereclaim_student_email') || 'aarav@campus.edu'
+  );
+  const [activeVolunteerEmail, setActiveVolunteerEmail] = useState(
+    () => window.localStorage.getItem('ereclaim_volunteer_email') || 'priya.vol@campus.edu'
+  );
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const fetchHealth = async () => { // Calls FastAPI /health to check Postgres & Redis
-    setError(null) // Clear any old error first
+  const [locations, setLocations] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [volunteers, setVolunteers] = useState([]);
+  const [bootLoading, setBootLoading] = useState(true);
+  const [stats, setStats] = useState({
+    locationsCount: 0,
+    activeVolunteersCount: 0,
+    activeRecyclersCount: 0,
+    totalRecyclersCount: 0,
+    devicesCount: 0,
+  });
+
+  const loadGlobals = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/health`) // Send GET request to backend container
-      const data = await res.json() // Parse JSON response
-      setHealth(data) // Save status into React state so UI updates
-    } catch (err) {
-      setError(err.message) // Display friendly error if API is down
-    }
-  }
+      const [locRes, studRes, volRes, recRes, devRes] = await Promise.all([
+        fetchLocations().catch(() => ({ locations: [] })),
+        fetchStudents().catch(() => []),
+        fetchVolunteers().catch(() => ({ volunteers: [] })),
+        fetchRecyclers().catch(() => ({ recyclers: [] })),
+        fetchDevices().catch(() => []),
+      ]);
 
-  const testWorker = async () => { // Sends a test job to Celery worker via FastAPI
-    setWorkerReply('Sending ping to Celery worker...') // Immediate feedback while waiting
-    try {
-      const res = await fetch(`${API_URL}/health/worker`, { method: 'POST' }) // Trigger POST /health/worker
-      const data = await res.json() // Parse worker's reply
-      setWorkerReply(`${data.result} (task: ${data.task_id})`) // Show "pong from E-Reclaim worker"
-    } catch (err) {
-      setWorkerReply(`Error: ${err.message}`) // Show error if worker didn't respond
-    }
-  }
+      const locs = locRes.locations || [];
+      const studs = Array.isArray(studRes) ? studRes : [];
+      const vols = volRes.volunteers || [];
+      const recs = recRes.recyclers || [];
 
-  useEffect(() => { // Runs once automatically as soon as the page opens
-    fetchHealth()
-  }, [])
+      setLocations(locs);
+      setStudents(studs);
+      setVolunteers(vols);
+
+      if (studs.length > 0 && !studs.some((s) => s.email === activeStudentEmail)) {
+        setActiveStudentEmail(studs[0].email);
+      }
+      if (vols.length > 0 && !vols.some((v) => v.email === activeVolunteerEmail)) {
+        setActiveVolunteerEmail(vols[0].email);
+      }
+
+      setStats({
+        locationsCount: locs.length,
+        activeVolunteersCount: vols.filter((v) => v.is_active).length,
+        activeRecyclersCount: recs.filter((r) => r.status === 'active').length,
+        totalRecyclersCount: recs.length,
+        devicesCount: Array.isArray(devRes) ? devRes.length : 0,
+      });
+    } finally {
+      setBootLoading(false);
+    }
+  }, [activeStudentEmail, activeVolunteerEmail]);
+
+  useEffect(() => {
+    loadGlobals();
+  }, [loadGlobals]);
+
+  // Automatically highlight active navbar tab while scrolling continuously
+  useEffect(() => {
+    const onScroll = () => {
+      const probe = window.scrollY + 180;
+      const volunteerEl = document.getElementById(SECTION_DOM_IDS.volunteer);
+      const studentEl = document.getElementById(SECTION_DOM_IDS.student);
+
+      if (volunteerEl && probe >= volunteerEl.offsetTop) {
+        setCurrentPage('volunteer');
+      } else if (studentEl && probe >= studentEl.offsetTop) {
+        setCurrentPage('student');
+      } else {
+        setCurrentPage('overview');
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleSelectPage = (pageId) => {
+    setCurrentPage(pageId);
+    if (pageId === 'student' || pageId === 'volunteer') {
+      setAuthRole(pageId);
+      window.localStorage.setItem('ereclaim_role', pageId);
+    }
+    const domId = SECTION_DOM_IDS[pageId] || SECTION_DOM_IDS.overview;
+    const el = document.getElementById(domId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleAuthenticated = async (role, profile) => {
+    await loadGlobals();
+    if (role === 'student') {
+      setActiveStudentEmail(profile.email);
+      setAuthRole('student');
+      window.localStorage.setItem('ereclaim_student_email', profile.email);
+      window.localStorage.setItem('ereclaim_role', 'student');
+      handleSelectPage('student');
+    } else {
+      setActiveVolunteerEmail(profile.email);
+      setAuthRole('volunteer');
+      window.localStorage.setItem('ereclaim_volunteer_email', profile.email);
+      window.localStorage.setItem('ereclaim_role', 'volunteer');
+      handleSelectPage('volunteer');
+    }
+  };
+
+  const activeStudent =
+    students.find((s) => s.email === activeStudentEmail) ||
+    students[0] || { name: 'Aarav Sharma', email: 'aarav@campus.edu' };
+
+  const activeVolunteer =
+    volunteers.find((v) => v.email === activeVolunteerEmail) ||
+    volunteers[0] || {
+      id: 3,
+      name: 'Priya Menon',
+      email: 'priya.vol@campus.edu',
+      is_active: true,
+    };
+
+  const activeUser = authRole === 'volunteer' ? activeVolunteer : activeStudent;
 
   return (
-    <main style={{ maxWidth: 720, margin: '48px auto', padding: '0 20px' }}>
-      <h1 style={{ fontSize: 28, marginBottom: 6 }}>E-Reclaim — Day 2 Stack Check</h1>
-      <p style={{ color: '#475569', marginTop: 0 }}>
-        Verifying all 5 Docker containers: web, api, worker, postgres (PostGIS), and redis.
-      </p>
+    <div className="flex min-h-screen flex-col bg-bone text-forest">
+      <Navbar
+        currentPage={currentPage}
+        onSelectPage={handleSelectPage}
+        authRole={authRole}
+        activeUser={activeUser}
+        onOpenAuthModal={() => setAuthModalOpen(true)}
+      />
 
-      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 20, marginTop: 24 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ fontSize: 18, margin: 0 }}>Service Connectivity</h2>
-          <button onClick={fetchHealth} style={{ padding: '6px 12px', cursor: 'pointer' }}>
-            Refresh
-          </button>
+      <main className="flex-1">
+        <div id={SECTION_DOM_IDS.overview}>
+          <HeroSection
+            stats={stats}
+            loading={bootLoading}
+            onSelectPage={handleSelectPage}
+          />
+          <ScrollStages3D onSelectPage={handleSelectPage} />
         </div>
 
-        {/* Show error banner only if API failed to respond */}
-        {error && <p style={{ color: '#dc2626' }}>API unreachable: {error}</p>}
+        <section id={SECTION_DOM_IDS.student}>
+          <StudentInspectWorkspace
+            locations={locations}
+            students={students}
+            activeStudent={activeStudent}
+            onSelectStudentEmail={(email) => {
+              setActiveStudentEmail(email);
+              window.localStorage.setItem('ereclaim_student_email', email);
+            }}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onDeviceUpdated={loadGlobals}
+          />
+        </section>
 
-        {/* Show service statuses once /health returns JSON */}
-        {health && (
-          <ul style={{ lineHeight: 1.9, paddingLeft: 20 }}>
-            <li><strong>API Status:</strong> {health.status}</li>
-            <li><strong>PostgreSQL:</strong> {health.postgres}</li>
-            <li><strong>PostGIS Version:</strong> {health.postgis_version || 'unavailable'}</li>
-            <li><strong>Redis:</strong> {health.redis}</li>
-          </ul>
-        )}
+        <section id={SECTION_DOM_IDS.volunteer}>
+          <VolunteerWorkspace
+            locations={locations}
+            volunteers={volunteers}
+            activeVolunteer={activeVolunteer}
+            onSelectVolunteerEmail={(email) => {
+              setActiveVolunteerEmail(email);
+              window.localStorage.setItem('ereclaim_volunteer_email', email);
+            }}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onRefreshGlobals={loadGlobals}
+          />
+        </section>
+      </main>
 
-        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-          <button onClick={testWorker} style={{ padding: '8px 14px', cursor: 'pointer' }}>
-            Ping Celery Worker
-          </button>
-          {/* Display Celery worker reply once returned */}
-          {workerReply && <p style={{ marginTop: 10, color: '#0f766e' }}>{workerReply}</p>}
-        </div>
-      </div>
-    </main>
-  )
+      <Footer onSelectPage={handleSelectPage} />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        students={students}
+        volunteers={volunteers}
+        locations={locations}
+        activeStudentEmail={activeStudent.email}
+        activeVolunteerEmail={activeVolunteer.email}
+        initialRole={authRole}
+        onAuthenticated={handleAuthenticated}
+      />
+    </div>
+  );
 }
