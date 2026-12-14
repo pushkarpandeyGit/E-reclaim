@@ -1,0 +1,165 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-bone: #f4f2ec;
+  --bg-obsidian: #0a1611;
+  --ink-forest: #122119;
+  --accent-moss: #3d8c5a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #eae6dc;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9aa79e;
+  border-radius: 4px;
+}
+
+@keyframes skeletonPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.skeleton-bar {
+  animation: skeletonPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes scanBeam {
+  0% {
+    top: 4%;
+  }
+  50% {
+    top: 90%;
+  }
+  100% {
+    top: 4%;
+  }
+}
+
+.scan-beam {
+  animation: scanBeam 2.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Gentle continuous horizontal contour drift for organic background motion */
+@keyframes contourDrift {
+  0% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(-28px) translateY(6px);
+  }
+  100% {
+    transform: translateX(0px) translateY(0px);
+  }
+}
+
+.contour-drift-slow {
+  animation: contourDrift 18s ease-in-out infinite;
+}
+
+.contour-drift-reverse {
+  animation: contourDrift 22s ease-in-out infinite reverse;
+}
+
+/* Subtle architectural float for isometric deck */
+@keyframes stageHoverFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.stage-float-ambient {
+  animation: stageHoverFloat 6.5s ease-in-out infinite;
+}
+
+.stage-3d-wrap {
+  perspective: 1400px;
+}
+
+.stage-3d-surface {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease-out;
+}
+
+/* Trap Leaflet internal z-index panes (z-400+) inside map container so dropdowns never clip underneath */
+.ereclaim-map-isolation {
+  isolation: isolate;
+  position: relative;
+  z-index: 0;
+}
+
+/* Clean dark forest inversion on OpenStreetMap tiles (zero Carto API key watermarks) */
+.ereclaim-leaflet-container {
+  background: #08120e !important;
+  font-family: 'DM Sans', system-ui, sans-serif !important;
+}
+
+.ereclaim-leaflet-container .leaflet-tile-pane {
+  filter: invert(94%) hue-rotate(150deg) brightness(0.86) contrast(0.94) saturate(0.42);
+}
+
+.ereclaim-leaflet-container .leaflet-control-zoom {
+  border: 1px solid #244132 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+.ereclaim-leaflet-container .leaflet-control-zoom a {
+  background-color: #0f2018 !important;
+  color: #f4f2ec !important;
+  border-color: #244132 !important;
+}
+
+.ereclaim-leaflet-container .leaflet-control-zoom a:hover {
+  background-color: #183225 !important;
+}
+
+.ereclaim-leaflet-container .leaflet-control-attribution {
+  background: rgba(10, 22, 17, 0.85) !important;
+  color: #849a8e !important;
+  font-size: 10px !important;
+  font-family: 'IBM Plex Mono', monospace !important;
+}
+
+.ereclaim-leaflet-container .leaflet-control-attribution a {
+  color: #63a375 !important;
+}
+
+.ereclaim-leaflet-container .leaflet-tooltip.ereclaim-map-tip {
+  background: #0f2018;
+  border: 1px solid #2c4e3c;
+  border-radius: 4px;
+  color: #f4f2ec;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  box-shadow: none;
+}
+
+.ereclaim-leaflet-container .leaflet-tooltip-top.ereclaim-map-tip::before {
+  border-top-color: #2c4e3c;
+}
