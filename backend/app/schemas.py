@@ -219,3 +219,61 @@ class AsyncVisionJobOut(BaseModel):
     task_id: str
     status: str
     message: str
+
+
+class StudentSessionRequest(BaseModel):
+    """Sign in or register a campus student profile for device submission."""
+
+    name: str = Field(..., min_length=2, max_length=120, examples=["Pushkar Pandey"])
+    email: str = Field(..., min_length=5, max_length=200, examples=["pushkar@campus.edu"])
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        return " ".join(value.strip().split()) if isinstance(value, str) else value
+
+
+class StudentOut(BaseModel):
+    """Public student account shape returned to the frontend account switcher."""
+
+    id: int
+    name: str
+    email: str
+    is_active: bool
+
+
+class VolunteerSessionRequest(BaseModel):
+    """Sign in or register a campus volunteer rider profile."""
+
+    name: str = Field(..., min_length=2, max_length=120, examples=["Priya Menon"])
+    email: str = Field(..., min_length=5, max_length=200, examples=["priya.vol@campus.edu"])
+    block_code: str = Field(default="D1", examples=["D1"])
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_vol_email(cls, value: str) -> str:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_vol_name(cls, value: str) -> str:
+        return " ".join(value.strip().split()) if isinstance(value, str) else value
+
+    @field_validator("block_code", mode="before")
+    @classmethod
+    def clean_vol_block(cls, value: str) -> str:
+        return value.strip().upper() if isinstance(value, str) else "D1"
+
+
+class VolunteerOut(BaseModel):
+    """Public volunteer profile returned to the frontend."""
+
+    id: int
+    name: str
+    email: str
+    is_active: bool

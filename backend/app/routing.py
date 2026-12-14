@@ -77,6 +77,59 @@ def list_locations(db: Session) -> list[dict]:
 
 
 """
+Logic for list_volunteers():
+1. Query all users whose role == 'volunteer' and who have a PostGIS location.
+2. If block_code is provided, measure ST_Distance in meters from that campus block.
+3. Unpack GeoJSON [lng, lat] coordinates and is_active status for the live campus map.
+4. Return sorted list (closest first if block_code given, otherwise ordered by ID).
+"""
+def list_volunteers(db: Session, block: CampusLocation | None = None) -> list[dict]:
+    """Return all campus volunteers with PostGIS coordinates and optional distance from a block."""
+    block_geog = None
+    if block is not None:
+        _, block_geog = _block_point_expr(db, block)
+
+    if block_geog is not None:
+        rows = db.execute(
+            select(
+                User,
+                func.round(func.ST_Distance(User.location, block_geog)).label("distance_m"),
+                func.ST_AsGeoJSON(User.location).label("geojson"),
+            )
+            .where(User.role == "volunteer", User.location.is_not(None))
+            .order_by(User.location.op("<->")(block_geog))
+        ).all()
+    else:
+        rows = db.execute(
+            select(
+                User,
+                literal(None).label("distance_m"),
+                func.ST_AsGeoJSON(User.location).label("geojson"),
+            )
+            .where(User.role == "volunteer", User.location.is_not(None))
+            .order_by(User.id)
+        ).all()
+
+    results = []
+    for vol_user, dist_m, geo_str in rows:
+        geo = _geojson_dict(geo_str)
+        lng, lat = geo["coordinates"] if geo else (None, None)
+        results.append(
+            {
+                "id": vol_user.id,
+                "name": vol_user.name,
+                "email": vol_user.email,
+                "is_active": vol_user.is_active,
+                "distance_m": int(dist_m) if dist_m is not None else None,
+                "lng": lng,
+                "lat": lat,
+                "geojson": geo,
+            }
+        )
+    return results
+
+
+"""
 Logic for get_block():
 1. Take user-supplied block_code (which might be lowercase or have spaces like ' d1 ').
 2. Clean it using .strip().upper() so it matches our DB codes ('D1', 'D2', 'A', 'B', 'C', 'E').

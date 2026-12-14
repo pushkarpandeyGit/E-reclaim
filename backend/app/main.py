@@ -9,11 +9,12 @@ from typing import Literal
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile  # Core API tools + uploads
 from fastapi.middleware.cors import CORSMiddleware  # Lets React (:5173) call API (:8000)
 import redis  # Python client for Redis container
-from sqlalchemy import text  # Safe raw SQL runner
+from sqlalchemy import select, text  # Safe SQL builders
 from sqlalchemy.orm import Session  # Per-request DB session type
 
 from app.claims import claim_device_pickup, get_live_device_status
 from app.db import SessionLocal, get_db, init_db  # DB session & table setup
+from app.models import User
 from app.devices import (
     apply_device_transition,
     create_device,
@@ -29,7 +30,7 @@ from app.handover import (
     verify_pickup_handover,
 )
 from app.redis_store import get_recent_activity
-from app.routing import evaluate_recyclers, get_block, list_locations, match_pickup_route  # PostGIS helpers
+from app.routing import evaluate_recyclers, get_block, list_locations, list_volunteers, match_pickup_route  # PostGIS helpers
 from app.schemas import (
     AsyncVisionJobOut,
     CertifyRequest,
@@ -44,8 +45,12 @@ from app.schemas import (
     JobStatusOut,
     LivePickupOut,
     PickupVerifyRequest,
+    StudentOut,
+    StudentSessionRequest,
     VerifyChainOut,
     VisionInspectionOut,
+    VolunteerOut,
+    VolunteerSessionRequest,
 )  # Pydantic validation schemas
 from app.seed import seed_if_empty  # Auto-loads seed data once if DB is empty
 from app.vision_agent import inspect_and_submit_device
@@ -126,6 +131,129 @@ def list_tables(db: Session = Depends(get_db)):
 def get_locations(db: Session = Depends(get_db)):
     """Return campus blocks (D1, D2, A, B, C, E) with GeoJSON pins for frontend dropdowns & maps."""
     return {"locations": list_locations(db)}
+
+
+@app.get("/students", response_model=list[StudentOut])
+def get_students(db: Session = Depends(get_db)):
+    """List registered campus student profiles for frontend sign-in and account switching."""
+    rows = db.scalars(
+        select(User).where(User.role == "student").order_by(User.id.asc())
+    ).all()
+    return [
+        {"id": row.id, "name": row.name, "email": row.email, "is_active": row.is_active}
+        for row in rows
+    ]
+
+
+@app.post("/students", response_model=StudentOut)
+def upsert_student_session(payload: StudentSessionRequest, db: Session = Depends(get_db)):
+    """Sign in as an existing student or create a new campus student account."""
+    existing = db.scalar(select(User).where(User.email == payload.email))
+    if existing is not None:
+        if existing.role != "student":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Email '{payload.email}' belongs to a {existing.role} account.",
+            )
+        if payload.name and existing.name != payload.name:
+            existing.name = payload.name
+            db.commit()
+            db.refresh(existing)
+        return {
+            "id": existing.id,
+            "name": existing.name,
+            "email": existing.email,
+            "is_active": existing.is_active,
+        }
+
+    created = User(name=payload.name, email=payload.email, role="student", is_active=True)
+    db.add(created)
+    db.commit()
+    db.refresh(created)
+    return {
+        "id": created.id,
+        "name": created.name,
+        "email": created.email,
+        "is_active": created.is_active,
+    }
+
+
+@app.get("/volunteers")
+def get_volunteers(
+    block_code: str | None = Query(default=None, description="Optional campus block code e.g. D1"),
+    db: Session = Depends(get_db),
+):
+    """Return all campus volunteers with PostGIS coordinates and optional distance from a block."""
+    block = None
+    if block_code:
+        block = get_block(db, block_code)
+        if block is None:
+            raise HTTPException(status_code=404, detail=f"Block '{block_code}' not found")
+    return {"volunteers": list_volunteers(db, block=block)}
+
+
+@app.post("/volunteers", response_model=VolunteerOut)
+def upsert_volunteer_session(payload: VolunteerSessionRequest, db: Session = Depends(get_db)):
+    """Sign in as an existing campus volunteer or register a new volunteer placed near a campus block."""
+    existing = db.scalar(select(User).where(User.email == payload.email))
+    if existing is not None:
+        if existing.role != "volunteer":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Email '{payload.email}' belongs to a {existing.role} account.",
+            )
+        if payload.name and existing.name != payload.name:
+            existing.name = payload.name
+            db.commit()
+            db.refresh(existing)
+        return {
+            "id": existing.id,
+            "name": existing.name,
+            "email": existing.email,
+            "is_active": existing.is_active,
+        }
+
+    block = get_block(db, payload.block_code)
+    if block is None:
+        raise HTTPException(status_code=404, detail=f"Block '{payload.block_code}' not found")
+
+    created = User(
+        name=payload.name,
+        email=payload.email,
+        role="volunteer",
+        is_active=True,
+        location=block.location,
+    )
+    db.add(created)
+    db.commit()
+    db.refresh(created)
+    return {
+        "id": created.id,
+        "name": created.name,
+        "email": created.email,
+        "is_active": created.is_active,
+    }
+
+
+@app.patch("/volunteers/{volunteer_id}/availability", response_model=VolunteerOut)
+def toggle_volunteer_availability(
+    volunteer_id: int,
+    is_active: bool = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Allow a signed-in volunteer to go Online or Offline on the dispatch map."""
+    vol = db.get(User, volunteer_id)
+    if vol is None or vol.role != "volunteer":
+        raise HTTPException(status_code=404, detail=f"Volunteer #{volunteer_id} not found")
+    vol.is_active = is_active
+    db.commit()
+    db.refresh(vol)
+    return {
+        "id": vol.id,
+        "name": vol.name,
+        "email": vol.email,
+        "is_active": vol.is_active,
+    }
 
 
 @app.get("/recyclers")
