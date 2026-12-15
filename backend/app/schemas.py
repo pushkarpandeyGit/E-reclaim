@@ -226,6 +226,7 @@ class StudentSessionRequest(BaseModel):
 
     name: str = Field(..., min_length=2, max_length=120, examples=["Pushkar Pandey"])
     email: str = Field(..., min_length=5, max_length=200, examples=["pushkar@campus.edu"])
+    password: str | None = Field(default=None, min_length=6, max_length=128)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -253,6 +254,7 @@ class VolunteerSessionRequest(BaseModel):
     name: str = Field(..., min_length=2, max_length=120, examples=["Priya Menon"])
     email: str = Field(..., min_length=5, max_length=200, examples=["priya.vol@campus.edu"])
     block_code: str = Field(default="D1", examples=["D1"])
+    password: str | None = Field(default=None, min_length=6, max_length=128)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -277,3 +279,57 @@ class VolunteerOut(BaseModel):
     name: str
     email: str
     is_active: bool
+
+
+class AuthRegisterRequest(BaseModel):
+    """Create a new student, volunteer, or facility account with a password."""
+
+    name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=200)
+    password: str = Field(..., min_length=6, max_length=128)
+    block_code: str = Field(default="D1", examples=["D1"])
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_auth_email(cls, value: str) -> str:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_auth_name(cls, value: str) -> str:
+        return " ".join(value.strip().split()) if isinstance(value, str) else value
+
+    @field_validator("block_code", mode="before")
+    @classmethod
+    def clean_auth_block(cls, value: str) -> str:
+        return value.strip().upper() if isinstance(value, str) else "D1"
+
+
+class AuthLoginRequest(BaseModel):
+    """Sign in with an existing account email and password."""
+
+    email: str = Field(..., min_length=5, max_length=200)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_login_email(cls, value: str) -> str:
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class AuthUserOut(BaseModel):
+    """Signed-in account profile returned with every auth response."""
+
+    id: int
+    name: str
+    email: str
+    role: str
+    is_active: bool
+
+
+class AuthOut(BaseModel):
+    """Access token plus profile, returned on register and login."""
+
+    access_token: str
+    token_type: str = "bearer"
+    user: AuthUserOut
