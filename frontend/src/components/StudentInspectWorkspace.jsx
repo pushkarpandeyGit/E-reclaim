@@ -11,6 +11,8 @@ import {
 import CampusTelemetryMap from './CampusTelemetryMap';
 import CustomSelect from './CustomSelect';
 import {
+  ArrowRightIcon,
+  BrandMark,
   CameraFrameIcon,
   ClockRingIcon,
   CloseIcon,
@@ -68,13 +70,136 @@ function formatActivityLabel(raw) {
   return ACTIVITY_LABELS[raw] || formatCategoryLabel(raw.toLowerCase());
 }
 
+function StudentHeroBand() {
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const handleMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTilt({
+      x: ((e.clientY - r.top) / r.height - 0.5) * -10,
+      y: ((e.clientX - r.left) / r.width - 0.5) * 12,
+    });
+  };
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-md border border-[#1E3629] bg-[linear-gradient(118deg,#12291C_0%,#1E3B29_52%,#2D553F_100%)] text-[#F4F2EC]">
+        <div className="grid items-center gap-8 px-6 pb-20 pt-10 sm:px-10 lg:grid-cols-12 lg:pb-24">
+          <div
+            className="tilt-scene rise-in relative mx-auto w-full max-w-[360px] lg:col-span-5"
+            onMouseMove={handleMove}
+            onMouseLeave={() => setTilt({ x: 0, y: 0 })}
+          >
+            <div
+              className="tilt-card relative"
+              style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` }}
+            >
+              <div className="relative overflow-hidden rounded-md border border-[#2F5B44] bg-[#0F2018] px-6 pb-4 pt-6">
+                <svg viewBox="0 0 320 300" className="w-full" role="img" aria-label="E-waste collection bin with laptop, phone and battery">
+                  <g className="floaty">
+                    <g transform="rotate(-13 105 92)">
+                      <rect x="62" y="58" width="88" height="62" rx="4" fill="#122119" stroke="#F4F2EC" strokeWidth="2" />
+                      <rect x="71" y="67" width="70" height="44" rx="2" fill="#63A375" />
+                      <rect x="54" y="120" width="104" height="9" rx="2" fill="#F4F2EC" />
+                    </g>
+                  </g>
+                  <g className="floaty" style={{ animationDelay: '0.7s' }}>
+                    <g transform="rotate(11 222 96)">
+                      <rect x="200" y="52" width="44" height="84" rx="5" fill="#122119" stroke="#F4F2EC" strokeWidth="2" />
+                      <rect x="207" y="62" width="30" height="58" rx="2" fill="#C78A3B" />
+                      <circle cx="222" cy="128" r="3" fill="#F4F2EC" />
+                    </g>
+                  </g>
+                  <g className="floaty" style={{ animationDelay: '1.3s' }}>
+                    <g transform="rotate(-6 262 132)">
+                      <rect x="247" y="112" width="30" height="44" rx="3" fill="#EAE6DC" stroke="#122119" strokeWidth="2" />
+                      <rect x="257" y="104" width="10" height="9" rx="1" fill="#122119" />
+                      <path d="M253 126h10M253 134h18M253 142h12" stroke="#C25949" strokeWidth="3" strokeLinecap="square" />
+                    </g>
+                  </g>
+                  <rect x="56" y="146" width="208" height="17" rx="3" fill="#163A26" stroke="#F4F2EC" strokeWidth="2" />
+                  <path d="M74 163h172l-15 118q-2 14-16 14H105q-14 0-16-14L74 163z" fill="#3D8C5A" stroke="#0A1611" strokeWidth="2" />
+                  <path d="M98 196h124M104 228h112M110 260h100" stroke="#2D553F" strokeWidth="3" strokeLinecap="square" />
+                </svg>
+                <BrandMark className="spin-slow absolute left-1/2 top-[68%] h-14 w-14 -translate-x-1/2 -translate-y-1/2 text-[#F4F2EC]" />
+                <div className="scan-beam absolute left-0 right-0 h-0.5 bg-[#E5BD7E]" />
+                <p className="tilt-layer flex items-center justify-between border-t border-[#1E3629] pt-3 font-mono text-[10px] uppercase tracking-widest text-[#9BB0A3]">
+                  <span>Campus e-waste bin</span>
+                  <span className="text-[#63A375]">Drop off point</span>
+                </p>
+              </div>
+              <div className="tilt-layer-deep floaty absolute -right-3 top-6 hidden rounded-sm border border-[#2F5B44] bg-[#0A1611] px-3 py-2 sm:block" style={{ animationDelay: '0.4s' }}>
+                <p className="font-mono text-[9px] uppercase tracking-widest text-[#8CA395]">Instant verdict</p>
+                <p className="text-xs font-semibold text-[#F4F2EC]">Value · Action · Category</p>
+              </div>
+              <div className="tilt-layer floaty absolute -left-3 bottom-16 hidden items-center gap-2 rounded-sm border border-[#2F5B44] bg-[#0A1611] px-3 py-2 sm:flex" style={{ animationDelay: '1.1s' }}>
+                <QrMatrixIcon className="h-5 w-5 text-[#E5BD7E]" />
+                <div>
+                  <p className="text-xs font-semibold text-[#F4F2EC]">QR + OTP pass</p>
+                  <p className="font-mono text-[9px] uppercase tracking-widest text-[#8CA395]">For handover</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <p className="rise-in font-mono text-[11px] uppercase tracking-[0.22em] text-[#8FD0A4]" style={{ animationDelay: '0.08s' }}>
+              Student portal · Drop, scan, hand over
+            </p>
+            <h2 className="mt-4 text-[42px] font-semibold uppercase leading-[0.98] tracking-tight sm:text-6xl">
+              <span className="rise-in block" style={{ animationDelay: '0.16s' }}>Your old device,</span>
+              <span className="rise-in block h-[1em] overflow-hidden text-[#E5BD7E]" style={{ animationDelay: '0.24s' }}>
+                <span className="word-cycle block">
+                  <span className="block h-[1em]">Recycled.</span>
+                  <span className="block h-[1em]">Refurbished.</span>
+                  <span className="block h-[1em]">Recovered.</span>
+                  <span className="block h-[1em]">Recycled.</span>
+                </span>
+              </span>
+            </h2>
+            <p className="rise-in mt-5 max-w-xl text-sm leading-relaxed text-[#C4D3C9] sm:text-base" style={{ animationDelay: '0.32s' }}>
+              Photograph the device, get an instant screening verdict with its recovery
+              value, then hand it over at your block with a QR and OTP pass. Every step
+              is sealed in a verifiable custody certificate.
+            </p>
+            <div className="rise-in mt-7 flex flex-wrap gap-3" style={{ animationDelay: '0.4s' }}>
+              <a href="#student-upload" className="inline-flex items-center gap-2 rounded-sm bg-[#F4F2EC] px-5 py-3 text-sm font-semibold text-[#122119] transition-colors hover:bg-[#E5BD7E]">
+                <CameraFrameIcon className="h-4 w-4" />
+                Upload a device photo
+              </a>
+              <a href="#student-map" className="inline-flex items-center gap-2 rounded-sm border border-[#3E6B50] px-5 py-3 text-sm font-semibold text-[#F4F2EC] transition-colors hover:border-[#E5BD7E] hover:text-[#E5BD7E]">
+                Track your pickup
+                <ArrowRightIcon className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="rise-in relative z-20 mx-3 -mt-12 grid rounded-md border border-linen bg-paper text-forest sm:grid-cols-3 sm:divide-x sm:divide-linen" style={{ animationDelay: '0.45s' }}>
+        {[
+          ['01', 'Photograph it', 'Any clear photo of the front of the device works.'],
+          ['02', 'Instant verdict', 'Recovery value, condition and recommended action in seconds.'],
+          ['03', 'Hand over', 'Share the QR code and 6-digit OTP with your volunteer.'],
+        ].map(([num, title, desc]) => (
+          <div key={num} className="px-6 py-5">
+            <p className="font-mono text-xs font-semibold text-moss">{num}</p>
+            <p className="mt-1.5 text-sm font-semibold uppercase tracking-wide">{title}</p>
+            <p className="mt-1 text-xs leading-relaxed text-[#55665B]">{desc}</p>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function StudentInspectWorkspace({
   locations,
   students,
   activeStudent,
+  sessionUser,
   onSelectStudentEmail,
   onOpenAuthModal,
   onDeviceUpdated,
+  syncVersion = 0,
 }) {
   const [blockCode, setBlockCode] = useState('D1');
   const [notes, setNotes] = useState('');
@@ -116,7 +241,7 @@ export default function StudentInspectWorkspace({
 
   useEffect(() => {
     loadFeed();
-  }, [statusFilter]);
+  }, [statusFilter, syncVersion]);
 
   // Keep the verdict pinned to the signed-in student's own latest submission.
   // Switching profile must never surface another student's device, QR, or OTP.
@@ -182,8 +307,13 @@ export default function StudentInspectWorkspace({
 
   const handleSubmitInspect = async (e) => {
     e.preventDefault();
-    if (!activeStudent?.email) {
-      setScanError('Select or sign in to a campus student account first.');
+    if (sessionUser?.role !== 'student') {
+      setScanError('Please log in as a student before submitting a device.');
+      if (onOpenAuthModal) onOpenAuthModal();
+      return;
+    }
+    if (!activeStudent?.email || activeStudent.email !== sessionUser.email) {
+      setScanError('Select your own signed-in student profile before submitting.');
       return;
     }
     if (!file) {
@@ -256,7 +386,9 @@ export default function StudentInspectWorkspace({
 
   const studentOptions = (students.length > 0
     ? students
-    : [{ id: 1, name: 'Aarav Sharma', email: 'aarav@campus.edu' }]
+    : sessionUser?.role === 'student'
+      ? [sessionUser]
+      : []
   ).map((s) => ({
     value: s.email,
     label: s.name,
@@ -313,8 +445,10 @@ export default function StudentInspectWorkspace({
       </svg>
 
       <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <StudentHeroBand />
+
         {/* Student Page Title & Active Account Banner */}
-        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-linen pb-6 md:flex-row md:items-end">
+        <div className="mb-8 mt-10 flex flex-col justify-between gap-4 border-b border-linen pb-6 md:flex-row md:items-end">
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-moss">
               Student Recovery Portal
@@ -327,10 +461,12 @@ export default function StudentInspectWorkspace({
           <div className="flex items-center gap-3">
             <div className="rounded-sm border border-linen bg-paper px-3.5 py-2 text-xs">
               <span className="block font-mono text-[10px] uppercase text-[#55665B]">
-                Signed in as
+                {sessionUser?.role === 'student' ? 'Signed in as' : 'Not signed in'}
               </span>
               <span className="font-semibold text-forest">
-                {activeStudent?.name} ({activeStudent?.email})
+                {sessionUser?.role === 'student'
+                  ? `${sessionUser.name} (${sessionUser.email})`
+                  : 'Log in as a student to submit devices'}
               </span>
             </div>
             <button
@@ -338,7 +474,7 @@ export default function StudentInspectWorkspace({
               onClick={onOpenAuthModal}
               className="rounded-sm border border-forest bg-forest px-3.5 py-2.5 text-xs font-semibold text-[#F4F2EC] hover:bg-[#1E3529]"
             >
-              Switch Account
+              {sessionUser?.role === 'student' ? 'Switch Account' : 'Log In'}
             </button>
           </div>
         </div>
@@ -346,8 +482,9 @@ export default function StudentInspectWorkspace({
         {/* Submission Form + Instant Inspection Verdict */}
         <div className="grid gap-8 lg:grid-cols-12">
           <form
+            id="student-upload"
             onSubmit={handleSubmitInspect}
-            className="rounded-md border border-linen bg-paper p-6 lg:col-span-5"
+            className="scroll-mt-24 rounded-md border border-linen bg-paper p-6 lg:col-span-5"
           >
             <div className="flex items-center justify-between border-b border-linen pb-4">
               <div className="flex items-center gap-2">
@@ -700,25 +837,16 @@ export default function StudentInspectWorkspace({
           </div>
         </div>
 
-        {/* Live Student Tracking Map inside Student Portal */}
-        <div className="mt-12">
-          <CampusTelemetryMap
-            locations={locations}
-            roleMode="student"
-            focusBlockCode={activeDevice?.block_code || blockCode}
-          />
-        </div>
-
         {/* Submissions Ledger + Live Activity */}
         <div className="mt-12 grid gap-8 lg:grid-cols-12">
           <div className="rounded-md border border-linen bg-paper p-6 lg:col-span-8">
             <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-linen pb-4">
               <div>
                 <h3 className="text-base font-semibold text-forest">
-                  Campus Recovery Submissions
+                  My Recovery Submissions
                 </h3>
                 <p className="text-xs text-[#55665B]">
-                  Select any row to open its pickup QR code, OTP, and verification trail.
+                  Your items only. Select any row to open its pickup QR code, OTP, and verification trail.
                 </p>
               </div>
 
@@ -749,9 +877,11 @@ export default function StudentInspectWorkspace({
                 <div className="skeleton-bar h-11 rounded-sm bg-linen" />
                 <div className="skeleton-bar h-11 rounded-sm bg-linen" />
               </div>
-            ) : devices.length === 0 ? (
+            ) : myDevices.length === 0 ? (
               <p className="py-10 text-center text-xs text-[#55665B]">
-                No items match this status filter.
+                {statusFilter
+                  ? 'No items of yours match this status filter.'
+                  : 'No submissions yet. Upload a hardware photo above to start your first pickup.'}
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -767,7 +897,7 @@ export default function StudentInspectWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-linen">
-                    {devices.slice(0, 8).map((dev) => {
+                    {myDevices.slice(0, 8).map((dev) => {
                       const selected = activeDevice?.id === dev.id;
                       return (
                         <tr
@@ -858,7 +988,7 @@ export default function StudentInspectWorkspace({
                             : 'text-[#63A375]'
                         }`}
                       >
-                        {ev.event_type}
+                        {formatActivityLabel(ev.event_type)}
                       </span>
                       <span className="font-mono text-[10px] text-[#849A8E]">
                         #{ev.device_id}
@@ -872,6 +1002,16 @@ export default function StudentInspectWorkspace({
               </ul>
             )}
           </div>
+        </div>
+
+        {/* Live Student Tracking Map inside Student Portal */}
+        <div id="student-map" className="mt-12 scroll-mt-24">
+          <CampusTelemetryMap
+            locations={locations}
+            roleMode="student"
+            pendingDevices={devices}
+            focusBlockCode={activeDevice?.block_code || blockCode}
+          />
         </div>
       </div>
 

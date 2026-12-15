@@ -1,7 +1,28 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const TOKEN_KEY = 'ereclaim_token';
+
+export function getToken() {
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (token) window.localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearToken() {
+  window.localStorage.removeItem(TOKEN_KEY);
+}
+
+function authHeaders(extra = {}) {
+  const token = getToken();
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
 
 async function requestJson(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: authHeaders(options.headers || {}),
+  });
   let data = null;
   try {
     data = await res.json();
@@ -26,12 +47,32 @@ export function fetchStudents() {
   return requestJson('/students');
 }
 
-export function loginOrCreateStudent({ name, email }) {
+export function loginOrCreateStudent({ name, email, password }) {
   return requestJson('/students', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, email }),
+    body: JSON.stringify({ name, email, password: password || null }),
   });
+}
+
+export function authRegister(role, { name, email, password, blockCode = 'D1' }) {
+  return requestJson(`/auth/register/${role}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password, block_code: blockCode }),
+  });
+}
+
+export function authLogin(role, { email, password }) {
+  return requestJson(`/auth/login/${role}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function fetchMe() {
+  return requestJson('/auth/me');
 }
 
 export function fetchLocations() {
@@ -43,11 +84,11 @@ export function fetchVolunteers(blockCode) {
   return requestJson(`/volunteers${qs}`);
 }
 
-export function loginOrCreateVolunteer({ name, email, blockCode = 'D1' }) {
+export function loginOrCreateVolunteer({ name, email, blockCode = 'D1', password }) {
   return requestJson('/volunteers', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, email, block_code: blockCode }),
+    body: JSON.stringify({ name, email, block_code: blockCode, password: password || null }),
   });
 }
 
@@ -134,6 +175,30 @@ export function escalatePickup(deviceId, { actorEmail, slaSeconds = 20, notes })
     body: JSON.stringify({
       actor_email: actorEmail,
       sla_seconds: slaSeconds,
+      notes: notes || null,
+    }),
+  });
+}
+
+export function transitionDeviceState(deviceId, { toStatus, actorEmail, notes }) {
+  return requestJson(`/devices/${deviceId}/transition`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      to_status: toStatus,
+      actor_email: actorEmail,
+      notes: notes || null,
+    }),
+  });
+}
+
+export function certifyDevice(deviceId, { actorEmail, disposition = 'Recycled', notes }) {
+  return requestJson(`/devices/${deviceId}/certify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      actor_email: actorEmail,
+      disposition,
       notes: notes || null,
     }),
   });

@@ -66,6 +66,15 @@ export default function Footer({ onSelectPage }) {
                   Volunteer Console
                 </button>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onSelectPage('recycler')}
+                  className="hover:text-[#F4F2EC]"
+                >
+                  Recycler &amp; Audit
+                </button>
+              </li>
             </ul>
           </div>
 

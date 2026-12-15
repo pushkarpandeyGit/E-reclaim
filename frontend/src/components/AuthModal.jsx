@@ -1,7 +1,19 @@
-import { useState } from 'react';
-import { loginOrCreateStudent, loginOrCreateVolunteer } from '../api';
+import { useEffect, useState } from 'react';
+import { authLogin, authRegister, setToken } from '../api';
 import CustomSelect from './CustomSelect';
-import { CloseIcon, UserRiderIcon } from './Icons';
+import { CloseIcon, ShieldLedgerIcon, UserRiderIcon } from './Icons';
+
+const ROLE_TABS = [
+  { value: 'student', label: 'Student', icon: UserRiderIcon },
+  { value: 'volunteer', label: 'Volunteer', icon: UserRiderIcon },
+  { value: 'recycler', label: 'Facility', icon: ShieldLedgerIcon },
+];
+
+const ROLE_LABEL = {
+  student: 'Student',
+  volunteer: 'Volunteer',
+  recycler: 'Facility Operator',
+};
 
 export default function AuthModal({
   open,
@@ -11,24 +23,36 @@ export default function AuthModal({
   locations,
   activeStudentEmail,
   activeVolunteerEmail,
+  sessionEmail = '',
   initialRole = 'student',
   onAuthenticated,
 }) {
   const [roleTab, setRoleTab] = useState(initialRole);
+  const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [blockCode, setBlockCode] = useState('D1');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    if (open) {
+      setRoleTab(ROLE_LABEL[initialRole] ? initialRole : 'student');
+      setMode('login');
+      setError(null);
+    }
+  }, [open, initialRole]);
+
   if (!open) return null;
 
-  const profiles = roleTab === 'student' ? students : volunteers;
-  const currentEmail = roleTab === 'student' ? activeStudentEmail : activeVolunteerEmail;
+  const profiles = roleTab === 'student' ? students : roleTab === 'volunteer' ? volunteers : [];
+  const currentEmail =
+    roleTab === 'student' ? activeStudentEmail : roleTab === 'volunteer' ? activeVolunteerEmail : '';
 
   const blockOptions = (locations.length > 0
     ? locations
-    : [{ code: 'D1', name: 'D1 Block', zone: 'West Campus' }]
+    : [{ code: 'D1', name: 'D1 Boys Hostel', zone: 'VIT Chennai Hostels' }]
   ).map((l) => ({
     value: l.code,
     label: l.name,
@@ -36,29 +60,49 @@ export default function AuthModal({
     badge: l.code,
   }));
 
-  const handleSubmitNew = async (e) => {
+  const switchRole = (role) => {
+    setRoleTab(role);
+    setError(null);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      setError('Enter both your full name and campus email.');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError('Enter a valid campus email address.');
+      return;
+    }
+    if (mode === 'register' && !name.trim()) {
+      setError('Enter your full name to create an account.');
+      return;
+    }
+    if (mode === 'register' && password.length < 6) {
+      setError('Choose a password with at least 6 characters.');
+      return;
+    }
+    if (mode === 'login' && !password) {
+      setError('Enter your account password.');
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      const saved =
-        roleTab === 'student'
-          ? await loginOrCreateStudent({ name, email })
-          : await loginOrCreateVolunteer({ name, email, blockCode });
+      const res =
+        mode === 'register'
+          ? await authRegister(roleTab, { name, email, password, blockCode })
+          : await authLogin(roleTab, { email, password });
+      setToken(res.access_token);
+      setPassword('');
       setName('');
-      setEmail('');
-      await onAuthenticated(roleTab, saved);
+      await onAuthenticated(roleTab, res.user, res.access_token);
       onClose();
     } catch (err) {
-      setError(err.message || 'Authentication failed.');
+      setError(err.message || 'Sign in failed. Please try again.');
     } finally {
       setSaving(false);
     }
   };
+
+  const isRegister = mode === 'register';
 
   return (
     <div
@@ -66,11 +110,11 @@ export default function AuthModal({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1611]/75 p-4"
     >
-      <div className="w-full max-w-md rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest">
         <div className="flex items-center justify-between border-b border-linen pb-4">
           <div className="flex items-center gap-2">
             <UserRiderIcon className="h-4 w-4 text-moss" />
-            <h3 className="text-base font-semibold">Campus Account Access</h3>
+            <h3 className="text-base font-semibold">Log In to E-Reclaim</h3>
           </div>
           <button
             type="button"
@@ -83,91 +127,106 @@ export default function AuthModal({
         </div>
 
         {/* Role Selector Tabs */}
-        <div className="mt-4 grid grid-cols-2 gap-1 rounded-sm border border-linen bg-paper p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setRoleTab('student');
-              setError(null);
-            }}
-            className={`rounded-sm py-2 text-xs font-semibold transition-colors ${
-              roleTab === 'student'
-                ? 'bg-forest text-[#F4F2EC]'
-                : 'text-[#55665B] hover:text-forest'
-            }`}
-          >
-            Student Portal
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRoleTab('volunteer');
-              setError(null);
-            }}
-            className={`rounded-sm py-2 text-xs font-semibold transition-colors ${
-              roleTab === 'volunteer'
-                ? 'bg-forest text-[#F4F2EC]'
-                : 'text-[#55665B] hover:text-forest'
-            }`}
-          >
-            Volunteer Console
-          </button>
+        <div className="mt-4 grid grid-cols-3 gap-1 rounded-sm border border-linen bg-paper p-1">
+          {ROLE_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => switchRole(tab.value)}
+              className={`rounded-sm py-2 text-xs font-semibold transition-colors ${
+                roleTab === tab.value
+                  ? 'bg-forest text-[#F4F2EC]'
+                  : 'text-[#55665B] hover:text-forest'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* Registered Accounts */}
-        <div className="mt-4">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[#55665B]">
-            Switch {roleTab === 'student' ? 'Student' : 'Volunteer'} Profile
-          </p>
-          <div className="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
-            {profiles.map((p) => {
-              const isCurrent = p.email === currentEmail;
-              return (
-                <button
-                  key={p.email}
-                  type="button"
-                  onClick={async () => {
-                    await onAuthenticated(roleTab, p);
-                    onClose();
-                  }}
-                  className={`flex w-full items-center justify-between rounded-sm border px-3 py-2 text-left text-xs transition-colors ${
-                    isCurrent
-                      ? 'border-moss bg-[#E3EFE7]'
-                      : 'border-linen bg-paper hover:border-forest'
-                  }`}
-                >
-                  <div>
-                    <p className="font-semibold text-forest">{p.name}</p>
-                    <p className="font-mono text-[10.5px] text-[#55665B]">{p.email}</p>
-                  </div>
-                  <span className="font-mono text-[10px] font-semibold text-moss">
-                    {isCurrent ? 'SIGNED IN' : 'SELECT'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Sign In / Create Account Mode */}
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-sm border border-linen bg-paper p-1">
+          {[
+            ['login', 'Sign In'],
+            ['register', 'Create Account'],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => {
+                setMode(value);
+                setError(null);
+              }}
+              className={`rounded-sm py-1.5 text-xs font-semibold transition-colors ${
+                mode === value ? 'bg-[#E3EFE7] text-forest' : 'text-[#55665B] hover:text-forest'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        {/* Register / Sign in with Custom Email */}
-        <form
-          onSubmit={handleSubmitNew}
-          className="mt-5 space-y-3 border-t border-linen pt-4"
-        >
+        {/* Registered Accounts: picking one fills the email, password still required */}
+        {roleTab !== 'recycler' && profiles.length > 0 && (
+          <div className="mt-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#55665B]">
+              Registered {ROLE_LABEL[roleTab]} Accounts
+            </p>
+            <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
+              {profiles.map((p) => {
+                const isCurrent = p.email === sessionEmail;
+                return (
+                  <button
+                    key={p.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(p.email);
+                      setMode('login');
+                      setError(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-sm border px-3 py-2 text-left text-xs transition-colors ${
+                      isCurrent
+                        ? 'border-moss bg-[#E3EFE7]'
+                        : 'border-linen bg-paper hover:border-forest'
+                    }`}
+                  >
+                    <div>
+                      <p className="font-semibold text-forest">{p.name}</p>
+                      <p className="font-mono text-[10.5px] text-[#55665B]">{p.email}</p>
+                    </div>
+                    <span className="font-mono text-[10px] font-semibold text-moss">
+                      {isCurrent ? 'SIGNED IN' : 'USE ACCOUNT'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#55665B]">
+              Select an account, then enter its password below to switch.
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-3 border-t border-linen pt-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-[#55665B]">
-            Sign In or Register New {roleTab === 'student' ? 'Student' : 'Volunteer'}
+            {isRegister
+              ? `Create ${ROLE_LABEL[roleTab]} Account`
+              : `Sign In as ${ROLE_LABEL[roleTab]}`}
           </p>
 
-          <div>
-            <label className="block text-xs font-medium text-forest">Full Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={roleTab === 'student' ? 'e.g. Pushkar Pandey' : 'e.g. Ananya Rao'}
-              className="mt-1 w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest focus:border-forest focus:outline-none"
-            />
-          </div>
+          {isRegister && (
+            <div>
+              <label className="block text-xs font-medium text-forest">Full Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Pushkar Pandey"
+                autoComplete="name"
+                className="mt-1 w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest focus:border-forest focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-medium text-forest">Campus Email</label>
@@ -175,18 +234,27 @@ export default function AuthModal({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={
-                roleTab === 'student'
-                  ? 'e.g. pushkar@campus.edu'
-                  : 'e.g. ananya.vol@campus.edu'
-              }
+              placeholder="e.g. pushkar@vit.ac.in"
+              autoComplete="email"
               className="mt-1 w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest focus:border-forest focus:outline-none"
             />
           </div>
 
-          {roleTab === 'volunteer' && (
+          <div>
+            <label className="block text-xs font-medium text-forest">Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={isRegister ? 'At least 6 characters' : 'Your account password'}
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              className="mt-1 w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest focus:border-forest focus:outline-none"
+            />
+          </div>
+
+          {roleTab === 'volunteer' && isRegister && (
             <CustomSelect
-              label="Base Campus Sector"
+              label="Base Campus Sector (VIT Chennai)"
               value={blockCode}
               options={blockOptions}
               onChange={setBlockCode}
@@ -206,9 +274,16 @@ export default function AuthModal({
             className="w-full rounded-sm bg-forest px-4 py-2.5 text-xs font-semibold text-[#F4F2EC] hover:bg-[#1E3529] disabled:opacity-60"
           >
             {saving
-              ? 'Signing In...'
-              : `Continue to ${roleTab === 'student' ? 'Student Portal' : 'Volunteer Console'}`}
+              ? 'Please wait...'
+              : isRegister
+                ? `Create ${ROLE_LABEL[roleTab]} Account`
+                : `Sign In to ${ROLE_LABEL[roleTab]} Portal`}
           </button>
+
+          <p className="text-center text-[11px] leading-relaxed text-[#55665B]">
+            Students submit devices, volunteers claim pickups, and facility operators issue
+            final certificates. Actions are limited to your own signed-in account.
+          </p>
         </form>
       </div>
     </div>

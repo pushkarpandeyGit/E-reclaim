@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  clearToken,
   fetchDevices,
   fetchLocations,
+  fetchMe,
   fetchRecyclers,
   fetchStudents,
   fetchVolunteers,
+  getToken,
 } from './api';
 import AuthModal from './components/AuthModal';
 import Footer from './components/Footer';
 import HeroSection from './components/HeroSection';
 import Navbar from './components/Navbar';
+import RecyclerCertifyWorkspace from './components/RecyclerCertifyWorkspace';
 import ScrollStages3D from './components/ScrollStages3D';
 import StudentInspectWorkspace from './components/StudentInspectWorkspace';
 import VolunteerWorkspace from './components/VolunteerWorkspace';
@@ -18,6 +22,7 @@ const SECTION_DOM_IDS = {
   overview: 'overview-section',
   student: 'student-section',
   volunteer: 'volunteer-section',
+  recycler: 'recycler-section',
 };
 
 export default function App() {
@@ -26,16 +31,25 @@ export default function App() {
     () => window.localStorage.getItem('ereclaim_role') || 'student'
   );
   const [activeStudentEmail, setActiveStudentEmail] = useState(
-    () => window.localStorage.getItem('ereclaim_student_email') || 'aarav@campus.edu'
+    () => window.localStorage.getItem('ereclaim_student_email') || ''
   );
   const [activeVolunteerEmail, setActiveVolunteerEmail] = useState(
-    () => window.localStorage.getItem('ereclaim_volunteer_email') || 'priya.vol@campus.edu'
+    () => window.localStorage.getItem('ereclaim_volunteer_email') || ''
   );
+  const [sessionUser, setSessionUser] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem('ereclaim_session_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [locations, setLocations] = useState([]);
   const [students, setStudents] = useState([]);
   const [volunteers, setVolunteers] = useState([]);
+  const [syncVersion, setSyncVersion] = useState(0);
   const [bootLoading, setBootLoading] = useState(true);
   const [stats, setStats] = useState({
     locationsCount: 0,
@@ -87,14 +101,32 @@ export default function App() {
     loadGlobals();
   }, [loadGlobals]);
 
+  // Restore and validate the saved session token on first load
+  useEffect(() => {
+    if (!getToken()) return;
+    fetchMe()
+      .then((user) => {
+        setSessionUser(user);
+        window.localStorage.setItem('ereclaim_session_user', JSON.stringify(user));
+      })
+      .catch(() => {
+        clearToken();
+        window.localStorage.removeItem('ereclaim_session_user');
+        setSessionUser(null);
+      });
+  }, []);
+
   // Automatically highlight active navbar tab while scrolling continuously
   useEffect(() => {
     const onScroll = () => {
       const probe = window.scrollY + 180;
+      const recyclerEl = document.getElementById(SECTION_DOM_IDS.recycler);
       const volunteerEl = document.getElementById(SECTION_DOM_IDS.volunteer);
       const studentEl = document.getElementById(SECTION_DOM_IDS.student);
 
-      if (volunteerEl && probe >= volunteerEl.offsetTop) {
+      if (recyclerEl && probe >= recyclerEl.offsetTop) {
+        setCurrentPage('recycler');
+      } else if (volunteerEl && probe >= volunteerEl.offsetTop) {
         setCurrentPage('volunteer');
       } else if (studentEl && probe >= studentEl.offsetTop) {
         setCurrentPage('student');
@@ -120,6 +152,8 @@ export default function App() {
   };
 
   const handleAuthenticated = async (role, profile) => {
+    setSessionUser(profile);
+    window.localStorage.setItem('ereclaim_session_user', JSON.stringify(profile));
     await loadGlobals();
     if (role === 'student') {
       setActiveStudentEmail(profile.email);
@@ -127,26 +161,38 @@ export default function App() {
       window.localStorage.setItem('ereclaim_student_email', profile.email);
       window.localStorage.setItem('ereclaim_role', 'student');
       handleSelectPage('student');
-    } else {
+    } else if (role === 'volunteer') {
       setActiveVolunteerEmail(profile.email);
       setAuthRole('volunteer');
       window.localStorage.setItem('ereclaim_volunteer_email', profile.email);
       window.localStorage.setItem('ereclaim_role', 'volunteer');
       handleSelectPage('volunteer');
+    } else {
+      setAuthRole('recycler');
+      window.localStorage.setItem('ereclaim_role', 'recycler');
+      handleSelectPage('recycler');
     }
+  };
+
+  const handleSignOut = () => {
+    clearToken();
+    window.localStorage.removeItem('ereclaim_session_user');
+    setSessionUser(null);
   };
 
   const activeStudent =
     students.find((s) => s.email === activeStudentEmail) ||
-    students[0] || { name: 'Aarav Sharma', email: 'aarav@campus.edu' };
+    (sessionUser?.role === 'student' ? sessionUser : null) ||
+    students[0] || { name: 'Guest Student', email: '' };
 
   const activeVolunteer =
     volunteers.find((v) => v.email === activeVolunteerEmail) ||
+    (sessionUser?.role === 'volunteer' ? sessionUser : null) ||
     volunteers[0] || {
-      id: 3,
-      name: 'Priya Menon',
-      email: 'priya.vol@campus.edu',
-      is_active: true,
+      id: 0,
+      name: 'Guest Volunteer',
+      email: '',
+      is_active: false,
     };
 
   const activeUser = authRole === 'volunteer' ? activeVolunteer : activeStudent;
@@ -159,6 +205,9 @@ export default function App() {
         authRole={authRole}
         activeUser={activeUser}
         onOpenAuthModal={() => setAuthModalOpen(true)}
+        isSignedIn={!!sessionUser}
+        signedInUser={sessionUser}
+        onSignOut={handleSignOut}
       />
 
       <main className="flex-1">
@@ -176,12 +225,17 @@ export default function App() {
             locations={locations}
             students={students}
             activeStudent={activeStudent}
+            sessionUser={sessionUser}
+            syncVersion={syncVersion}
             onSelectStudentEmail={(email) => {
               setActiveStudentEmail(email);
               window.localStorage.setItem('ereclaim_student_email', email);
             }}
             onOpenAuthModal={() => setAuthModalOpen(true)}
-            onDeviceUpdated={loadGlobals}
+            onDeviceUpdated={() => {
+              setSyncVersion((v) => v + 1);
+              loadGlobals();
+            }}
           />
         </section>
 
@@ -190,12 +244,29 @@ export default function App() {
             locations={locations}
             volunteers={volunteers}
             activeVolunteer={activeVolunteer}
+            sessionUser={sessionUser}
+            syncVersion={syncVersion}
             onSelectVolunteerEmail={(email) => {
               setActiveVolunteerEmail(email);
               window.localStorage.setItem('ereclaim_volunteer_email', email);
             }}
             onOpenAuthModal={() => setAuthModalOpen(true)}
-            onRefreshGlobals={loadGlobals}
+            onRefreshGlobals={() => {
+              setSyncVersion((v) => v + 1);
+              loadGlobals();
+            }}
+          />
+        </section>
+
+        <section id={SECTION_DOM_IDS.recycler}>
+          <RecyclerCertifyWorkspace
+            syncVersion={syncVersion}
+            sessionUser={sessionUser}
+            onOpenAuthModal={() => setAuthModalOpen(true)}
+            onDeviceUpdated={() => {
+              setSyncVersion((v) => v + 1);
+              loadGlobals();
+            }}
           />
         </section>
       </main>
@@ -210,6 +281,7 @@ export default function App() {
         locations={locations}
         activeStudentEmail={activeStudent.email}
         activeVolunteerEmail={activeVolunteer.email}
+        sessionEmail={sessionUser?.email || ''}
         initialRole={authRole}
         onAuthenticated={handleAuthenticated}
       />

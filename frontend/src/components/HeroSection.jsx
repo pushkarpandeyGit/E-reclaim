@@ -173,7 +173,29 @@ export default function HeroSection({ stats, loading, onSelectPage }) {
         </div>
 
         {/* Right Interactive 3D Stepped Plane Architecture (opaque layers, zero text overlap) */}
-        <div className="lg:col-span-6">
+        <div className="relative lg:col-span-6">
+          <div className="floaty absolute -top-7 right-3 z-20 hidden h-20 w-20 items-center justify-center rounded-full border border-[#2F5B44] bg-[#0A1611] sm:flex" aria-hidden="true">
+            <svg viewBox="0 0 80 80" className="h-16 w-16">
+              <defs>
+                <marker id="heroArrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill="#E5BD7E" />
+                </marker>
+                <marker id="heroArrowSage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill="#63A375" />
+                </marker>
+                <marker id="heroArrowLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" fill="#8FD0A4" />
+                </marker>
+              </defs>
+              <g className="spin-slow" style={{ animationDuration: '16s' }}>
+                <path d="M40 10 A30 30 0 0 1 66 55" fill="none" stroke="#E5BD7E" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowAmber)" />
+                <path d="M45 70 A30 30 0 0 1 10 45" fill="none" stroke="#63A375" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowSage)" />
+                <path d="M10 35 A30 30 0 0 1 40 10" fill="none" stroke="#8FD0A4" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowLight)" />
+              </g>
+              <path d="M40 32 L47 45 H33 Z" fill="none" stroke="#F4F2EC" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="40" cy="43" r="2.4" fill="#F4F2EC" />
+            </svg>
+          </div>
           <div
             onMouseMove={handleMouseMove}
             onMouseLeave={resetPointer}

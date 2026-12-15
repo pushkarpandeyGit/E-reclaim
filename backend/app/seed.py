@@ -1,6 +1,8 @@
 # What this file does in E-Reclaim:
-# Idempotent database seeder — loads campus blocks (D1, D2, A, B, C, E), demo users,
-# CPCB recyclers, and depreciation rules using Postgres UPSERT so re-running never creates duplicates.
+# Idempotent database seeder — loads VIT Chennai campus blocks (D1, D2, A, B, C, E),
+# Chennai CPCB recyclers, and depreciation rules using Postgres UPSERT so re-running
+# never creates duplicates. No demo users or operational data are seeded; accounts
+# are created through registration and devices through the inspection flow.
 
 from datetime import datetime  # Converts ISO date strings like "2026-10-15T00:00:00Z" into Python datetimes
 import json  # Reads our seed_data.json file
@@ -58,7 +60,7 @@ def seed_all(db: Session) -> dict[str, int]:
         )
         db.execute(stmt)  # Run the UPSERT for this block
 
-    # 2. Seed demo students, volunteers, and facility operator
+    # 2. Users are intentionally not seeded (accounts come from registration)
     for user in payload["users"]:
         stmt = pg_insert(User).values(
             name=user["name"],

@@ -130,7 +130,7 @@ export default function CampusTelemetryMap({
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [12.991, 80.234],
+      center: [12.9262, 80.1495],
       zoom: 16,
       zoomControl: true,
       scrollWheelZoom: true,

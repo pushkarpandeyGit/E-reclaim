@@ -163,3 +163,90 @@
 .ereclaim-leaflet-container .leaflet-tooltip-top.ereclaim-map-tip::before {
   border-top-color: #2c4e3c;
 }
+
+/* Section hero motion (Student + Volunteer): gentle architectural animation, no bounce */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: riseIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+.floaty { animation: floaty 5.5s ease-in-out infinite; }
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.spin-slow { animation: spinSlow 16s linear infinite; transform-origin: center; transform-box: fill-box; }
+
+@keyframes routeDash {
+  to { stroke-dashoffset: -26; }
+}
+.route-dash { stroke-dasharray: 7 6; animation: routeDash 1.1s linear infinite; }
+
+@keyframes wordCycle {
+  0%, 27% { transform: translateY(0); }
+  33%, 60% { transform: translateY(-1em); }
+  66%, 93% { transform: translateY(-2em); }
+  100% { transform: translateY(-3em); }
+}
+.word-cycle { animation: wordCycle 9s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+
+.tilt-scene { perspective: 1200px; }
+.tilt-card {
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease-out;
+  will-change: transform;
+}
+.tilt-layer { transform: translateZ(38px); }
+.tilt-layer-deep { transform: translateZ(64px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in, .floaty, .spin-slow, .route-dash, .word-cycle,
+  .scan-beam, .contour-drift-slow, .contour-drift-reverse, .stage-float-ambient {
+    animation: none !important;
+  }
+}
+
+/* Certification stamp press + card sheen (Recycler + workflow stages) */
+@keyframes stampIn {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.7); }
+  60% { opacity: 1; transform: rotate(-8deg) scale(0.96); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+.seal-stamp { animation: stampIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes sheenMove {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.stage-sheen {
+  background: linear-gradient(90deg, transparent, rgba(99, 163, 117, 0.28), transparent);
+  background-size: 200% 100%;
+  animation: sheenMove 6s linear infinite;
+}
+
+.clock-hand-spin {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: spinSlow 12s linear infinite;
+}
+
+@keyframes stampLoop {
+  0% { opacity: 0; transform: rotate(-12deg) scale(1.65); }
+  16% { opacity: 1; transform: rotate(-8deg) scale(1); }
+  58% { opacity: 1; transform: rotate(-8deg) scale(1); }
+  78% { opacity: 0; transform: rotate(-8deg) scale(1); }
+  100% { opacity: 0; transform: rotate(-8deg) scale(1); }
+}
+.stamp-loop { animation: stampLoop 3.8s ease-in-out infinite; }
+
+@keyframes qrBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.qr-blink { animation: qrBlink 1.8s ease-in-out infinite; }

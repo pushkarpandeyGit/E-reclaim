@@ -12,6 +12,15 @@ import redis  # Python client for Redis container
 from sqlalchemy import select, text  # Safe SQL builders
 from sqlalchemy.orm import Session  # Per-request DB session type
 
+from app.auth import (
+    create_access_token,
+    ensure_email_matches,
+    find_user_by_email,
+    get_current_user,
+    hash_password,
+    require_role,
+    verify_password,
+)
 from app.claims import claim_device_pickup, get_live_device_status
 from app.db import SessionLocal, get_db, init_db  # DB session & table setup
 from app.models import User
@@ -33,6 +42,10 @@ from app.redis_store import get_recent_activity
 from app.routing import evaluate_recyclers, get_block, list_locations, list_volunteers, match_pickup_route  # PostGIS helpers
 from app.schemas import (
     AsyncVisionJobOut,
+    AuthLoginRequest,
+    AuthOut,
+    AuthRegisterRequest,
+    AuthUserOut,
     CertifyRequest,
     ClaimPickupOut,
     ClaimPickupRequest,
@@ -127,6 +140,124 @@ def list_tables(db: Session = Depends(get_db)):
     return {"tables": list(rows)}
 
 
+def _auth_out(user: User) -> dict:
+    """Build the token + profile response shared by register and login."""
+    return {
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+            "is_active": user.is_active,
+        },
+    }
+
+
+def _set_user_location(db: Session, user_id: int, block_code: str) -> None:
+    """Pin a user to a campus block using raw coordinates (avoids WKB round-trip)."""
+    coords = db.execute(
+        text(
+            "SELECT ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat "
+            "FROM campus_locations WHERE code = :code"
+        ),
+        {"code": block_code},
+    ).first()
+    if coords is None:
+        return
+    db.execute(
+        text("UPDATE users SET location = ST_GeogFromText(:wkt) WHERE id = :uid"),
+        {"wkt": f"SRID=4326;POINT({coords.lng} {coords.lat})", "uid": user_id},
+    )
+
+
+def _register_account(db: Session, payload: AuthRegisterRequest, role: str) -> dict:
+    """Create a new account with a hashed password (409 if the email is taken)."""
+    existing = find_user_by_email(db, payload.email)
+    if existing is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists. Please sign in instead.",
+        )
+    if role == "volunteer":
+        block = get_block(db, payload.block_code)
+        if block is None:
+            raise HTTPException(status_code=404, detail=f"Block '{payload.block_code}' not found")
+    created = User(
+        name=payload.name,
+        email=payload.email,
+        role=role,
+        password_hash=hash_password(payload.password),
+        is_active=True,
+    )
+    db.add(created)
+    db.flush()
+    if role in ("student", "volunteer"):
+        _set_user_location(db, created.id, payload.block_code)
+    db.commit()
+    db.refresh(created)
+    return _auth_out(created)
+
+
+def _login_account(db: Session, payload: AuthLoginRequest, role: str) -> dict:
+    """Verify email + password for one role and issue a signed access token."""
+    user = find_user_by_email(db, payload.email)
+    if user is None or user.role != role:
+        raise HTTPException(status_code=401, detail="Incorrect email or password for this account type.")
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect email or password for this account type.")
+    return _auth_out(user)
+
+
+@app.post("/auth/register/student", response_model=AuthOut, status_code=201)
+def register_student(payload: AuthRegisterRequest, db: Session = Depends(get_db)):
+    """Register a new student account (VIT Chennai campus email + password)."""
+    return _register_account(db, payload, "student")
+
+
+@app.post("/auth/login/student", response_model=AuthOut)
+def login_student(payload: AuthLoginRequest, db: Session = Depends(get_db)):
+    """Sign in as a student and receive an access token."""
+    return _login_account(db, payload, "student")
+
+
+@app.post("/auth/register/volunteer", response_model=AuthOut, status_code=201)
+def register_volunteer(payload: AuthRegisterRequest, db: Session = Depends(get_db)):
+    """Register a new campus volunteer rider placed at their base block."""
+    return _register_account(db, payload, "volunteer")
+
+
+@app.post("/auth/login/volunteer", response_model=AuthOut)
+def login_volunteer(payload: AuthLoginRequest, db: Session = Depends(get_db)):
+    """Sign in as a volunteer and receive an access token."""
+    return _login_account(db, payload, "volunteer")
+
+
+@app.post("/auth/register/recycler", response_model=AuthOut, status_code=201)
+def register_recycler(payload: AuthRegisterRequest, db: Session = Depends(get_db)):
+    """Register a facility operator account authorized to issue final certificates."""
+    return _register_account(db, payload, "recycler")
+
+
+@app.post("/auth/login/recycler", response_model=AuthOut)
+def login_recycler(payload: AuthLoginRequest, db: Session = Depends(get_db)):
+    """Sign in as a facility operator and receive an access token."""
+    return _login_account(db, payload, "recycler")
+
+
+@app.get("/auth/me", response_model=AuthUserOut)
+def auth_me(current_user: User = Depends(get_current_user)):
+    """Return the signed-in account profile for the current access token."""
+    return {
+        "id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email,
+        "role": current_user.role,
+        "is_active": current_user.is_active,
+    }
+
+
 @app.get("/locations")
 def get_locations(db: Session = Depends(get_db)):
     """Return campus blocks (D1, D2, A, B, C, E) with GeoJSON pins for frontend dropdowns & maps."""
@@ -155,10 +286,15 @@ def upsert_student_session(payload: StudentSessionRequest, db: Session = Depends
                 status_code=409,
                 detail=f"Email '{payload.email}' belongs to a {existing.role} account.",
             )
+        if existing.password_hash:
+            if not verify_password(payload.password or "", existing.password_hash):
+                raise HTTPException(status_code=401, detail="Incorrect password for this student account.")
+        elif payload.password:
+            existing.password_hash = hash_password(payload.password)
         if payload.name and existing.name != payload.name:
             existing.name = payload.name
-            db.commit()
-            db.refresh(existing)
+        db.commit()
+        db.refresh(existing)
         return {
             "id": existing.id,
             "name": existing.name,
@@ -166,7 +302,18 @@ def upsert_student_session(payload: StudentSessionRequest, db: Session = Depends
             "is_active": existing.is_active,
         }
 
-    created = User(name=payload.name, email=payload.email, role="student", is_active=True)
+    if not payload.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Choose a password to create your student account. Use the Log In form.",
+        )
+    created = User(
+        name=payload.name,
+        email=payload.email,
+        role="student",
+        password_hash=hash_password(payload.password),
+        is_active=True,
+    )
     db.add(created)
     db.commit()
     db.refresh(created)
@@ -202,10 +349,15 @@ def upsert_volunteer_session(payload: VolunteerSessionRequest, db: Session = Dep
                 status_code=409,
                 detail=f"Email '{payload.email}' belongs to a {existing.role} account.",
             )
+        if existing.password_hash:
+            if not verify_password(payload.password or "", existing.password_hash):
+                raise HTTPException(status_code=401, detail="Incorrect password for this volunteer account.")
+        elif payload.password:
+            existing.password_hash = hash_password(payload.password)
         if payload.name and existing.name != payload.name:
             existing.name = payload.name
-            db.commit()
-            db.refresh(existing)
+        db.commit()
+        db.refresh(existing)
         return {
             "id": existing.id,
             "name": existing.name,
@@ -213,6 +365,11 @@ def upsert_volunteer_session(payload: VolunteerSessionRequest, db: Session = Dep
             "is_active": existing.is_active,
         }
 
+    if not payload.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Choose a password to create your volunteer account. Use the Log In form.",
+        )
     block = get_block(db, payload.block_code)
     if block is None:
         raise HTTPException(status_code=404, detail=f"Block '{payload.block_code}' not found")
@@ -221,10 +378,12 @@ def upsert_volunteer_session(payload: VolunteerSessionRequest, db: Session = Dep
         name=payload.name,
         email=payload.email,
         role="volunteer",
+        password_hash=hash_password(payload.password),
         is_active=True,
-        location=block.location,
     )
     db.add(created)
+    db.flush()
+    _set_user_location(db, created.id, payload.block_code)
     db.commit()
     db.refresh(created)
     return {
@@ -240,8 +399,11 @@ def toggle_volunteer_availability(
     volunteer_id: int,
     is_active: bool = Query(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("volunteer")),
 ):
     """Allow a signed-in volunteer to go Online or Offline on the dispatch map."""
+    if current_user.id != volunteer_id:
+        raise HTTPException(status_code=403, detail="You can only change your own availability status.")
     vol = db.get(User, volunteer_id)
     if vol is None or vol.role != "volunteer":
         raise HTTPException(status_code=404, detail=f"Volunteer #{volunteer_id} not found")
@@ -293,8 +455,10 @@ async def inspect_device_photo(
     notes: str | None = Form(default=None),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("student")),
 ):
     """Upload gadget photo -> pHash duplicate shield -> 2-Pass Gemini Vision -> auto ASSESSED or REJECTED."""
+    ensure_email_matches(current_user, student_email, "submit a device")
     image_bytes = await file.read()
     if len(image_bytes) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image too large (max 10 MB).")
@@ -314,8 +478,10 @@ async def inspect_device_photo_async(
     block_code: str = Form(..., examples=["D1"]),
     notes: str | None = Form(default=None),
     file: UploadFile = File(...),
+    current_user: User = Depends(require_role("student")),
 ):
     """Queue pHash + 2-Pass Gemini Vision inspection on Celery worker and return task_id."""
+    ensure_email_matches(current_user, student_email, "submit a device")
     image_bytes = await file.read()
     if len(image_bytes) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image too large (max 10 MB).")
@@ -337,8 +503,13 @@ async def inspect_device_photo_async(
 
 
 @app.post("/devices", response_model=DeviceOut, status_code=201)
-def register_device(payload: DeviceCreate, db: Session = Depends(get_db)):
+def register_device(
+    payload: DeviceCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("student")),
+):
     """List a new gadget, compute documented depreciation value, and match compliant recycler."""
+    ensure_email_matches(current_user, getattr(payload, "student_email", None), "register a device")
     return create_device(db, payload)
 
 
@@ -364,8 +535,10 @@ def transition_device_state(
     device_id: int,
     payload: DeviceTransitionRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Advance a device along the strict FSM (rejects illegal jumps with 409 Conflict)."""
+    ensure_email_matches(current_user, getattr(payload, "actor_email", None), "update this item")
     return apply_device_transition(db, device_id, payload)
 
 
@@ -387,8 +560,10 @@ def pickup_verify(
     device_id: int,
     payload: PickupVerifyRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("volunteer")),
 ):
     """Verify student QR token or 6-digit OTP at handover and advance ASSIGNED -> PICKED_UP."""
+    ensure_email_matches(current_user, payload.volunteer_email, "verify a handover")
     return verify_pickup_handover(db, device_id, payload)
 
 
@@ -397,8 +572,10 @@ def certify(
     device_id: int,
     payload: CertifyRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("recycler", "admin")),
 ):
     """Recycler confirms final disposition and seals AT_RECYCLER -> CERTIFIED."""
+    ensure_email_matches(current_user, payload.actor_email, "issue a certificate")
     return certify_device(db, device_id, payload)
 
 
@@ -413,8 +590,10 @@ def claim_pickup(
     device_id: int,
     payload: ClaimPickupRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("volunteer")),
 ):
     """Volunteer claims an ASSESSED pickup using a Redis lock (SET NX EX) and starts Celery SLA timer."""
+    ensure_email_matches(current_user, payload.volunteer_email, "claim a pickup")
     return claim_device_pickup(db, device_id, payload)
 
 
@@ -441,9 +620,11 @@ def escalate_pickup(
     device_id: int,
     payload: EscalateRequest | None = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("volunteer")),
 ):
     """Trigger Timed Escalation Agent manually (releases ASSIGNED -> ASSESSED and picks next volunteer)."""
-    req = payload or EscalateRequest()
+    ensure_email_matches(current_user, payload.actor_email if payload else None, "escalate a pickup")
+    req = payload or EscalateRequest(actor_email=current_user.email)
     return escalate_device_pickup(
         db=db,
         device_id=device_id,
