@@ -35,6 +35,7 @@ class User(Base):
     name = Column(String(120), nullable=False)
     email = Column(String(200), unique=True, nullable=False, index=True)  # Fast B-Tree lookup on login
     role = Column(String(20), nullable=False, default="student")  # student | volunteer | recycler | admin
+    password_hash = Column(String(300), nullable=True)  # PBKDF2 hash; never store plaintext passwords
     is_active = Column(Boolean, nullable=False, default=True)  # Volunteers can toggle availability
     location = Column(Geography(geometry_type="POINT", srid=4326, spatial_index=True), nullable=True)  # GiST-indexed GPS
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
