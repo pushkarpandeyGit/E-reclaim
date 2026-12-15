@@ -35,3 +35,6 @@ def init_db():
     with engine.begin() as conn:  # Auto-commits if everything succeeds
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))  # Turn on spatial types & ST_* functions
     Base.metadata.create_all(bind=engine)  # Creates tables + B-Tree/GIN/GiST indexes if not created yet
+    # Lightweight migration for existing databases: add the password column if missing
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(300);"))
