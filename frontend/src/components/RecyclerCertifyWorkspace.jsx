@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   certifyDevice,
   fetchDevices,
@@ -29,7 +29,6 @@ function formatCategory(raw) {
     .join(' ');
 }
 
-
 function CertificateHeroBand({ awaitingCount, certifiedCount, onRefresh }) {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const handleMove = (e) => {
@@ -45,7 +44,7 @@ function CertificateHeroBand({ awaitingCount, certifiedCount, onRefresh }) {
       <section className="relative overflow-hidden rounded-md border border-[#D8CFB4] bg-[linear-gradient(118deg,#FBF8EF_0%,#F1EAD3_52%,#DDEBD9_100%)] text-forest">
         <div className="grid items-center gap-8 px-6 pb-20 pt-10 sm:px-10 lg:grid-cols-12 lg:pb-24">
           <div
-            className="tilt-scene rise-in relative mx-auto w-full max-w-[380px] lg:col-span-5"
+            className="tilt-scene velocity-tilt rise-in relative mx-auto w-full max-w-[380px] lg:col-span-5"
             onMouseMove={handleMove}
             onMouseLeave={() => setTilt({ x: 0, y: 0 })}
           >
@@ -229,6 +228,104 @@ function CertificateHeroBand({ awaitingCount, certifiedCount, onRefresh }) {
   );
 }
 
+// Hold to Confirm for Issue Final Certificate
+function HoldToConfirm({ onConfirm, children, label = 'Hold to confirm', disabled = false }) {
+  const [progress, setProgress] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const holdTimerRef = useRef(null);
+  const progressTimerRef = useRef(null);
+
+  const startHold = () => {
+    if (disabled) return;
+    setHolding(true);
+    setProgress(0);
+    holdTimerRef.current = setTimeout(() => {
+      setHolding(false);
+      setProgress(100);
+      onConfirm();
+    }, 850);
+    progressTimerRef.current = setInterval(() => {
+      setProgress((p) => Math.min(100, p + 100 / 85));
+    }, 85);
+  };
+
+  const endHold = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+    if (progress < 100) {
+      setHolding(false);
+      setProgress(0);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!holding) startHold();
+    }
+  };
+
+  const handleKeyUp = (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      endHold();
+    }
+  };
+
+  const circumference = 2 * Math.PI * 14;
+  const offset = circumference * (1 - progress / 100);
+
+  return (
+    <button
+      type="button"
+      onMouseDown={startHold}
+      onMouseUp={endHold}
+      onMouseLeave={endHold}
+      onTouchStart={startHold}
+      onTouchEnd={endHold}
+      onTouchCancel={endHold}
+      onKeyDown={handleKeyDown}
+      onKeyUp={handleKeyUp}
+      disabled={disabled}
+      className="relative inline-flex items-center gap-2 rounded-sm border px-4 py-2.5 text-xs font-semibold disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-moss w-full"
+      style={{
+        background: disabled ? '#1E3529' : holding ? '#3D8C5A' : '#122119',
+        borderColor: holding ? '#63A375' : '#3D8C5A',
+        color: '#F4F2EC',
+      }}
+      aria-label={label}
+      aria-pressed={holding}
+    >
+      <svg viewBox="0 0 36 36" className="h-5 w-5" aria-hidden="true">
+        <circle
+          className="hold-ring-bg"
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle
+          className="hold-ring-fg"
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform="rotate(-90 18 18)"
+          style={{ transition: 'stroke-dashoffset 85ms linear' }}
+        />
+      </svg>
+      <span className="relative z-10 flex-1 text-center">{holding ? 'Sealing...' : children}</span>
+      <span className="font-mono text-[10px] text-[#8FD0A4]">{Math.round(progress)}%</span>
+    </button>
+  );
+}
+
 export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser, onOpenAuthModal, onDeviceUpdated }) {
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -243,6 +340,9 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
   const [verifyData, setVerifyData] = useState(null);
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyError, setVerifyError] = useState(null);
+
+  // Search Expand state for Verify Seal
+  const [searchExpanded, setSearchExpanded] = useState(false);
 
   const runVerification = async (idToCheck) => {
     const cleanId = String(idToCheck || '').trim();
@@ -333,7 +433,7 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `e-reclaim-certificate-${verifyData.device_id}.json`;
+    a.download = `e-cycle-certificate-${verifyData.device_id}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -404,8 +504,8 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
 
               {loading ? (
                 <div className="mt-4 space-y-3">
-                  <div className="skeleton-bar h-24 rounded-sm bg-linen" />
-                  <div className="skeleton-bar h-24 rounded-sm bg-linen" />
+                  <div className="skeleton-handoff h-24 rounded-sm bg-linen loaded" />
+                  <div className="skeleton-handoff h-24 rounded-sm bg-linen loaded" />
                 </div>
               ) : atRecyclerItems.length === 0 ? (
                 <div className="py-10 text-center text-xs text-[#55665B]">
@@ -454,16 +554,24 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
                           className="w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest placeholder:text-[#86948B] focus:border-forest focus:outline-none"
                         />
 
-                        <button
-                          type="button"
-                          disabled={busyId === dev.id}
-                          onClick={() => handleCertify(dev)}
-                          className="w-full rounded-sm bg-forest px-4 py-2.5 text-xs font-semibold text-[#F4F2EC] transition-colors hover:bg-[#1E3529] disabled:opacity-50"
-                        >
-                          {busyId === dev.id
-                            ? 'Sealing Certificate...'
-                            : 'Issue Final Certificate'}
-                        </button>
+                        {/* Hold to Confirm for Issue Final Certificate */}
+                        {busyId === dev.id ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full rounded-sm bg-forest px-4 py-2.5 text-xs font-semibold text-[#F4F2EC] opacity-50"
+                          >
+                            Sealing Certificate...
+                          </button>
+                        ) : (
+                          <HoldToConfirm
+                            onConfirm={() => handleCertify(dev)}
+                            label="Issue final certificate"
+                            disabled={busyId === dev.id}
+                          >
+                            Issue Final Certificate
+                          </HoldToConfirm>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -530,6 +638,7 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
                 </h3>
               </div>
 
+              {/* Search Expand for Verify Seal */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -537,14 +646,23 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
                 }}
                 className="flex items-center gap-2"
               >
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={lookupId}
-                  onChange={(e) => setLookupId(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Item ID e.g. 2"
-                  className="w-28 rounded-sm border border-linen bg-[#F4F2EC] px-2.5 py-1.5 font-mono text-xs text-forest focus:border-forest focus:outline-none"
-                />
+                <div
+                  className={`search-expand relative flex-1 ${searchExpanded || lookupId ? 'expanded' : ''}`}
+                >
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={lookupId}
+                    onChange={(e) => setLookupId(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Item ID e.g. 2"
+                    onFocus={() => setSearchExpanded(true)}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.value) setSearchExpanded(false);
+                    }}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs text-forest bg-[#F4F2EC] border border-linen rounded-sm focus:border-forest focus:outline-none placeholder:text-[#86948B]"
+                  />
+                  <ShieldLedgerIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-moss" />
+                </div>
                 <button
                   type="submit"
                   className="rounded-sm bg-forest px-3 py-1.5 text-xs font-semibold text-[#F4F2EC] hover:bg-[#1E3529]"
@@ -556,9 +674,9 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
 
             {verifyLoading ? (
               <div className="mt-6 space-y-3">
-                <div className="skeleton-bar h-20 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-24 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-32 rounded-sm bg-linen" />
+                <div className="skeleton-handoff h-20 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-24 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-32 rounded-sm bg-linen loaded" />
               </div>
             ) : verifyError ? (
               <div className="mt-6 rounded-sm border border-terracotta bg-[#F5E4E1] p-4 text-xs text-[#7D2B1F]">
@@ -576,8 +694,8 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
                     verifyData.integrity_status === 'TAMPERED'
                       ? 'border-terracotta bg-[#F5E4E1] text-[#7D2B1F]'
                       : verifyData.certificate_issued
-                        ? 'border-[#2D553F] bg-[#0A1611] text-[#F4F2EC]'
-                        : 'border-[#3D5948] bg-[#13261C] text-[#F4F2EC]'
+                      ? 'border-[#2D553F] bg-[#0A1611] text-[#F4F2EC]'
+                      : 'border-[#3D5948] bg-[#13261C] text-[#F4F2EC]'
                   }`}
                 >
                   <div>
@@ -591,8 +709,8 @@ export default function RecyclerCertifyWorkspace({ syncVersion = 0, sessionUser,
                       {verifyData.integrity_status === 'TAMPERED'
                         ? 'Integrity Violation Detected'
                         : verifyData.certificate_issued
-                          ? 'Official CPCB Recovery Certificate'
-                          : `Chain Verified · Current Stage: ${verifyData.device_status}`}
+                        ? 'Official CPCB Recovery Certificate'
+                        : `Chain Verified · Current Stage: ${verifyData.device_status}`}
                     </p>
                     <p className="mt-1 text-lg font-semibold">
                       Item #{verifyData.device_id} · {formatCategory(verifyData.category)} ({formatCategory(verifyData.condition_grade)})
