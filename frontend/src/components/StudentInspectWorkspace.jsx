@@ -84,7 +84,7 @@ function StudentHeroBand() {
       <section className="relative overflow-hidden rounded-md border border-[#1E3629] bg-[linear-gradient(118deg,#12291C_0%,#1E3B29_52%,#2D553F_100%)] text-[#F4F2EC]">
         <div className="grid items-center gap-8 px-6 pb-20 pt-10 sm:px-10 lg:grid-cols-12 lg:pb-24">
           <div
-            className="tilt-scene rise-in relative mx-auto w-full max-w-[360px] lg:col-span-5"
+            className="tilt-scene velocity-tilt rise-in relative mx-auto w-full max-w-[360px] lg:col-span-5"
             onMouseMove={handleMove}
             onMouseLeave={() => setTilt({ x: 0, y: 0 })}
           >
@@ -191,6 +191,65 @@ function StudentHeroBand() {
   );
 }
 
+// Liquid Heart component for watchlist
+function LiquidHeart({ active, onToggle, ariaLabel }) {
+  const [isActive, setIsActive] = useState(active);
+
+  useEffect(() => {
+    setIsActive(active);
+  }, [active]);
+
+  const handleClick = () => {
+    const next = !isActive;
+    setIsActive(next);
+    onToggle?.(next);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      handleClick();
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      className="liquid-heart p-1"
+      aria-label={ariaLabel}
+      aria-pressed={isActive}
+      style={{ width: '24px', height: '24px' }}
+    >
+      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
+        <defs>
+          <clipPath id="liquidClip">
+            <rect x="0" y="0" width="24" height="24" className="liquid-fill" />
+          </clipPath>
+        </defs>
+        {/* Liquid fill wave */}
+        <g clipPath="url(#liquidClip)">
+          <path
+            className="liquid-wave"
+            d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+            fill="#3D8C5A"
+            transformOrigin="center"
+          />
+        </g>
+        {/* Heart outline */}
+        <path
+          className="heart-shape"
+          d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+          fill="none"
+          stroke={isActive ? '#3D8C5A' : '#9BB0A3'}
+          strokeWidth="1.8"
+        />
+      </svg>
+    </button>
+  );
+}
+
 export default function StudentInspectWorkspace({
   locations,
   students,
@@ -208,6 +267,7 @@ export default function StudentInspectWorkspace({
   const [dragging, setDragging] = useState(false);
 
   const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
   const [scanError, setScanError] = useState(null);
   const [inspectResult, setInspectResult] = useState(null);
   const abortCtrlRef = useRef(null);
@@ -222,6 +282,31 @@ export default function StudentInspectWorkspace({
   const [verifyData, setVerifyData] = useState(null);
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
+
+  // Search Expand state
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Watchlist state (localStorage)
+  const [watchlist, setWatchlist] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ecycle_watchlist') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('ecycle_watchlist', JSON.stringify(watchlist));
+  }, [watchlist]);
+
+  const toggleWatchlist = (deviceId) => {
+    setWatchlist((prev) =>
+      prev.includes(deviceId) ? prev.filter((id) => id !== deviceId) : [...prev, deviceId]
+    );
+  };
+
+  const isWatchlisted = (deviceId) => watchlist.includes(deviceId);
 
   const loadFeed = async (statusVal = statusFilter) => {
     setDevicesLoading(true);
@@ -325,8 +410,15 @@ export default function StudentInspectWorkspace({
     abortCtrlRef.current = controller;
 
     setScanning(true);
+    setScanProgress(0);
     setScanError(null);
     setInspectResult(null);
+
+    // Simulate progress updates
+    const progressInterval = setInterval(() => {
+      setScanProgress((p) => Math.min(90, p + Math.random() * 15));
+    }, 300);
+
     try {
       const res = await inspectDevicePhoto({
         studentEmail: activeStudent.email,
@@ -335,6 +427,8 @@ export default function StudentInspectWorkspace({
         file,
         signal: controller.signal,
       });
+      clearInterval(progressInterval);
+      setScanProgress(100);
       setInspectResult(res);
       if (res.device) {
         setSelectedDevice(res.device);
@@ -342,6 +436,7 @@ export default function StudentInspectWorkspace({
       await loadFeed(statusFilter);
       if (onDeviceUpdated) onDeviceUpdated();
     } catch (err) {
+      clearInterval(progressInterval);
       if (err.name === 'AbortError') {
         setScanError('Inspection cancelled. You can upload another photo anytime.');
       } else {
@@ -349,7 +444,10 @@ export default function StudentInspectWorkspace({
       }
     } finally {
       abortCtrlRef.current = null;
-      setScanning(false);
+      setTimeout(() => {
+        setScanning(false);
+        setScanProgress(0);
+      }, 500);
     }
   };
 
@@ -359,6 +457,7 @@ export default function StudentInspectWorkspace({
       abortCtrlRef.current = null;
     }
     setScanning(false);
+    setScanProgress(0);
   };
 
   const handleOpenDevice = async (deviceId) => {
@@ -387,8 +486,8 @@ export default function StudentInspectWorkspace({
   const studentOptions = (students.length > 0
     ? students
     : sessionUser?.role === 'student'
-      ? [sessionUser]
-      : []
+    ? [sessionUser]
+    : []
   ).map((s) => ({
     value: s.email,
     label: s.name,
@@ -415,6 +514,14 @@ export default function StudentInspectWorkspace({
   const myDevices = activeStudent?.id
     ? devices.filter((d) => d.student_id === activeStudent.id)
     : devices;
+  const filteredDevices = searchQuery
+    ? myDevices.filter(
+        (d) =>
+          d.id.toString().includes(searchQuery) ||
+          formatCategoryLabel(d.category).toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (d.target_recycler_name || '').toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : myDevices;
   const isRejected = activeDevice?.status === 'REJECTED';
   const badgeClass =
     STATUS_BADGE[activeDevice?.status] || 'border-linen bg-paper text-forest';
@@ -550,9 +657,7 @@ export default function StudentInspectWorkspace({
                     handleFilePick(e.dataTransfer.files?.[0]);
                   }}
                   className={`relative mt-1.5 flex min-h-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-sm border border-dashed p-4 text-center transition-colors ${
-                    dragging
-                      ? 'border-moss bg-[#E3EFE7]'
-                      : 'border-[#B6C0B8] bg-[#F4F2EC] hover:border-forest'
+                    dragging ? 'border-moss bg-[#E3EFE7]' : 'border-[#B6C0B8] bg-[#F4F2EC] hover:border-forest'
                   }`}
                 >
                   <input
@@ -604,25 +709,29 @@ export default function StudentInspectWorkspace({
                 </div>
               )}
 
-              <div className="flex gap-2.5">
+              {/* Button to Progress - Morph submit button into progress track */}
+              {!scanning ? (
                 <button
                   type="submit"
-                  disabled={scanning}
-                  className="flex-1 rounded-sm bg-forest px-4 py-3 text-sm font-semibold text-[#F4F2EC] transition-colors hover:bg-[#1E3529] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="w-full rounded-sm bg-forest px-4 py-3 text-sm font-semibold text-[#F4F2EC] transition-colors hover:bg-[#1E3529]"
                 >
-                  {scanning ? 'Inspecting Hardware...' : 'Submit for Inspection'}
+                  Submit for Inspection
                 </button>
-
-                {scanning && (
+              ) : (
+                <div className="btn-progress-track w-full rounded-sm bg-forest px-4 py-3">
+                  <div className="btn-progress-bar">
+                    <div className="btn-progress-fill" />
+                  </div>
+                  <span className="font-mono text-xs text-[#F4F2EC]">{Math.round(scanProgress)}%</span>
                   <button
                     type="button"
                     onClick={handleCancelInspect}
-                    className="rounded-sm border border-[#C25949] bg-[#C25949] px-4 py-3 text-sm font-semibold text-[#F4F2EC] transition-colors hover:bg-[#A84A3B]"
+                    className="btn-cancel-pill enter rounded-sm border border-[#C25949] bg-[#C25949] px-3 py-1.5 text-xs font-semibold text-[#F4F2EC] transition-colors hover:bg-[#A84A3B]"
                   >
                     Cancel
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </form>
 
@@ -647,12 +756,12 @@ export default function StudentInspectWorkspace({
             {scanning ? (
               <div className="mt-6 space-y-4">
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="skeleton-bar h-20 rounded-sm bg-linen" />
-                  <div className="skeleton-bar h-20 rounded-sm bg-linen" />
-                  <div className="skeleton-bar h-20 rounded-sm bg-linen" />
+                  <div className="skeleton-handoff h-20 rounded-sm bg-linen loaded" />
+                  <div className="skeleton-handoff h-20 rounded-sm bg-linen loaded" />
+                  <div className="skeleton-handoff h-20 rounded-sm bg-linen loaded" />
                 </div>
-                <div className="skeleton-bar h-28 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-36 rounded-sm bg-linen" />
+                <div className="skeleton-handoff h-28 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-36 rounded-sm bg-linen loaded" />
               </div>
             ) : !activeDevice ? (
               <div className="flex min-h-[340px] flex-col items-center justify-center text-center">
@@ -713,8 +822,8 @@ export default function StudentInspectWorkspace({
                       {inspectResult?.confidence
                         ? `${Math.round(inspectResult.confidence * 100)}% verified`
                         : activeDevice.ai_details?.pass2?.confidence
-                          ? `${Math.round(activeDevice.ai_details.pass2.confidence * 100)}% verified`
-                          : 'Manual triage'}
+                        ? `${Math.round(activeDevice.ai_details.pass2.confidence * 100)}% verified`
+                        : 'Manual triage'}
                     </p>
                   </div>
                 </div>
@@ -754,9 +863,7 @@ export default function StudentInspectWorkspace({
                       <div className="flex justify-between gap-2 border-b border-linen pb-2">
                         <dt className="font-mono uppercase text-[#55665B]">CPCB Recycler</dt>
                         <dd className="text-right font-medium text-forest">
-                          {isRejected
-                            ? 'Not Applicable'
-                            : activeDevice.target_recycler_name || 'Awaiting Route'}
+                          {isRejected ? 'Not Applicable' : activeDevice.target_recycler_name || 'Awaiting Route'}
                         </dd>
                       </div>
                       <div className="flex justify-between gap-2 border-b border-linen pb-2">
@@ -871,16 +978,39 @@ export default function StudentInspectWorkspace({
               </div>
             </div>
 
+            {/* Search Expand - Search Submissions bar */}
+            <div className="mt-4">
+              <div
+                className={`search-expand relative inline-flex items-center ${searchExpanded || searchQuery ? 'expanded' : ''}`}
+                onClick={() => setSearchExpanded(true)}
+              >
+                <input
+                  type="text"
+                  placeholder="Search submissions..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setSearchExpanded(true)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.value) setSearchExpanded(false);
+                  }}
+                  className="w-full pl-9 pr-3 py-2 text-xs text-forest bg-[#F4F2EC] border border-linen rounded-sm focus:border-forest focus:outline-none placeholder:text-[#86948B]"
+                />
+                <QrMatrixIcon className="absolute left-2.5 h-3.5 w-3.5 text-[#55665B]" />
+              </div>
+            </div>
+
             {devicesLoading ? (
               <div className="mt-4 space-y-2.5">
-                <div className="skeleton-bar h-11 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-11 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-11 rounded-sm bg-linen" />
+                <div className="skeleton-handoff h-11 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-11 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-11 rounded-sm bg-linen loaded" />
               </div>
-            ) : myDevices.length === 0 ? (
+            ) : filteredDevices.length === 0 ? (
               <p className="py-10 text-center text-xs text-[#55665B]">
                 {statusFilter
                   ? 'No items of yours match this status filter.'
+                  : searchQuery
+                  ? `No results for "${searchQuery}".`
                   : 'No submissions yet. Upload a hardware photo above to start your first pickup.'}
               </p>
             ) : (
@@ -893,11 +1023,12 @@ export default function StudentInspectWorkspace({
                       <th className="py-2.5 pr-3">Block</th>
                       <th className="py-2.5 pr-3">Recycler</th>
                       <th className="py-2.5 pr-3">Status</th>
+                      <th className="py-2.5 pr-3">Watch</th>
                       <th className="py-2.5 text-right">Certificate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-linen">
-                    {myDevices.slice(0, 8).map((dev) => {
+                    {filteredDevices.slice(0, 8).map((dev) => {
                       const selected = activeDevice?.id === dev.id;
                       return (
                         <tr
@@ -927,6 +1058,13 @@ export default function StudentInspectWorkspace({
                             >
                               {dev.status}
                             </span>
+                          </td>
+                          <td className="py-3 pr-3 text-center">
+                            <LiquidHeart
+                              active={isWatchlisted(dev.id)}
+                              onToggle={() => toggleWatchlist(dev.id)}
+                              ariaLabel={isWatchlisted(dev.id) ? 'Remove from watchlist' : 'Add to watchlist'}
+                            />
                           </td>
                           <td className="py-3 text-right">
                             <button
@@ -966,8 +1104,8 @@ export default function StudentInspectWorkspace({
 
             {devicesLoading ? (
               <div className="mt-4 space-y-2.5">
-                <div className="skeleton-bar h-14 rounded-sm bg-[#152B20]" />
-                <div className="skeleton-bar h-14 rounded-sm bg-[#152B20]" />
+                <div className="skeleton-handoff h-14 rounded-sm bg-[#152B20] loaded" />
+                <div className="skeleton-handoff h-14 rounded-sm bg-[#152B20] loaded" />
               </div>
             ) : activity.length === 0 ? (
               <p className="py-10 text-center text-xs text-[#8CA395]">
@@ -1022,7 +1160,7 @@ export default function StudentInspectWorkspace({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1611]/75 p-4"
         >
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest">
+          <div className="origin-menu max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest">
             <div className="flex items-center justify-between border-b border-linen pb-4">
               <div className="flex items-center gap-2">
                 <ShieldLedgerIcon className="h-5 w-5 text-moss" />
@@ -1042,9 +1180,9 @@ export default function StudentInspectWorkspace({
 
             {verifyLoading ? (
               <div className="mt-5 space-y-3">
-                <div className="skeleton-bar h-16 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-24 rounded-sm bg-linen" />
-                <div className="skeleton-bar h-24 rounded-sm bg-linen" />
+                <div className="skeleton-handoff h-16 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-24 rounded-sm bg-linen loaded" />
+                <div className="skeleton-handoff h-24 rounded-sm bg-linen loaded" />
               </div>
             ) : verifyData?.error ? (
               <p className="mt-4 rounded-sm border border-terracotta bg-[#F5E4E1] p-3 text-xs text-[#7D2B1F]">
@@ -1068,10 +1206,7 @@ export default function StudentInspectWorkspace({
 
                 <div className="space-y-2.5">
                   {verifyData.events?.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="rounded-sm border border-linen bg-paper p-3 text-xs"
-                    >
+                    <div key={ev.id} className="rounded-sm border border-linen bg-paper p-3 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono font-semibold text-forest">
                           {ev.from_status || 'GENESIS'} -&gt; {ev.to_status}
