@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   claimPickup,
   escalatePickup,
@@ -163,6 +163,103 @@ function VolunteerHeroBand({ waitingCount }) {
   );
 }
 
+function HoldToConfirm({ onConfirm, children, label = 'Hold to confirm', disabled = false }) {
+  const [progress, setProgress] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const holdTimerRef = useRef(null);
+  const progressTimerRef = useRef(null);
+
+  const startHold = () => {
+    if (disabled) return;
+    setHolding(true);
+    setProgress(0);
+    holdTimerRef.current = setTimeout(() => {
+      setHolding(false);
+      setProgress(100);
+      onConfirm();
+    }, 850);
+    progressTimerRef.current = setInterval(() => {
+      setProgress((p) => Math.min(100, p + 100 / 85));
+    }, 85);
+  };
+
+  const endHold = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+    if (progress < 100) {
+      setHolding(false);
+      setProgress(0);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!holding) startHold();
+    }
+  };
+
+  const handleKeyUp = (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      endHold();
+    }
+  };
+
+  const circumference = 2 * Math.PI * 14;
+  const offset = circumference * (1 - progress / 100);
+
+  return (
+    <button
+      type="button"
+      onMouseDown={startHold}
+      onMouseUp={endHold}
+      onMouseLeave={endHold}
+      onTouchStart={startHold}
+      onTouchEnd={endHold}
+      onTouchCancel={endHold}
+      onKeyDown={handleKeyDown}
+      onKeyUp={handleKeyUp}
+      disabled={disabled}
+      className="relative inline-flex items-center gap-2 rounded-sm border px-3 py-2 text-xs font-semibold disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-moss"
+      style={{
+        background: disabled ? '#2B1714' : holding ? '#C25949' : '#2B1714',
+        borderColor: disabled ? '#C25949' : holding ? '#C25949' : '#C25949',
+        color: '#F4F2EC',
+      }}
+      aria-label={label}
+      aria-pressed={holding}
+    >
+      <svg viewBox="0 0 36 36" className="h-5 w-5" aria-hidden="true">
+        <circle
+          className="hold-ring-bg"
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle
+          className="hold-ring-fg"
+          cx="18"
+          cy="18"
+          r="14"
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform="rotate(-90 18 18)"
+          style={{ transition: 'stroke-dashoffset 85ms linear' }}
+        />
+      </svg>
+      <span className="relative z-10">{holding ? 'Confirming...' : children}</span>
+      <span className="font-mono text-[10px] text-[#8CA395]">{Math.round(progress)}%</span>
+    </button>
+  );
+}
+
 export default function VolunteerWorkspace({
   locations,
   volunteers,
@@ -186,6 +283,9 @@ export default function VolunteerWorkspace({
   const [confirmEscalateId, setConfirmEscalateId] = useState(null);
   const [nowTick, setNowTick] = useState(Date.now());
   const [focusBlock, setFocusBlock] = useState('D1');
+
+  // Toggle Squash state for online/offline toggle
+  const [toggleSquash, setToggleSquash] = useState(false);
 
   const loadPickups = async () => {
     setLoading(true);
@@ -250,6 +350,7 @@ export default function VolunteerWorkspace({
     }
     if (!activeVolunteer?.id || toggling) return;
     setToggling(true);
+    setToggleSquash(true);
     setActionError(null);
     try {
       await toggleVolunteerAvailability(activeVolunteer.id, !activeVolunteer.is_active);
@@ -258,6 +359,7 @@ export default function VolunteerWorkspace({
       setActionError(err.message || 'Failed to update availability.');
     } finally {
       setToggling(false);
+      setTimeout(() => setToggleSquash(false), 320);
     }
   };
 
@@ -324,12 +426,7 @@ export default function VolunteerWorkspace({
     }
   };
 
-  const handleEscalate = async (dev) => {
-    if (confirmEscalateId !== dev.id) {
-      setConfirmEscalateId(dev.id);
-      setActionMessage(`Release item #${dev.id} back to the queue? Tap Confirm Escalate to continue.`);
-      return;
-    }
+  const handleEscalateConfirm = async (dev) => {
     setConfirmEscalateId(null);
     setBusyId(dev.id);
     setActionError(null);
@@ -440,7 +537,7 @@ export default function VolunteerWorkspace({
                 type="button"
                 disabled={toggling}
                 onClick={handleToggleOnline}
-                className={`rounded-sm border px-3.5 py-2 font-mono text-xs font-semibold transition-colors disabled:opacity-60 ${
+                className={`rounded-sm border px-3.5 py-2 font-mono text-xs font-semibold transition-colors disabled:opacity-60 toggle-squash ${toggleSquash ? 'toggle-squash' : ''} ${
                   activeVolunteer.is_active
                     ? 'border-[#3D8C5A] bg-[#142D20] text-[#63A375]'
                     : 'border-[#5E6D64] bg-[#1A241E] text-[#B7C7BD]'
@@ -449,8 +546,8 @@ export default function VolunteerWorkspace({
                 {toggling
                   ? 'Updating status...'
                   : activeVolunteer.is_active
-                    ? 'Online · Go Offline'
-                    : 'Offline · Go Online'}
+                  ? 'Online · Go Offline'
+                  : 'Offline · Go Online'}
               </button>
             )}
 
@@ -503,8 +600,8 @@ export default function VolunteerWorkspace({
 
             {loading ? (
               <div className="mt-4 space-y-3">
-                <div className="skeleton-bar h-24 rounded-sm bg-[#14281E]" />
-                <div className="skeleton-bar h-24 rounded-sm bg-[#14281E]" />
+                <div className="skeleton-handoff h-24 rounded-sm bg-[#14281E] loaded" />
+                <div className="skeleton-handoff h-24 rounded-sm bg-[#14281E] loaded" />
               </div>
             ) : waitingPickups.length === 0 ? (
               <div className="py-14 text-center text-xs text-[#8CA395]">
@@ -513,10 +610,7 @@ export default function VolunteerWorkspace({
             ) : (
               <div className="mt-4 space-y-3">
                 {waitingPickups.map((dev) => (
-                  <div
-                    key={dev.id}
-                    className="rounded-sm border border-[#1E3629] bg-[#0F2018] p-4"
-                  >
+                  <div key={dev.id} className="rounded-sm border border-[#1E3629] bg-[#0F2018] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
@@ -578,7 +672,7 @@ export default function VolunteerWorkspace({
 
             {loading ? (
               <div className="mt-4 space-y-3">
-                <div className="skeleton-bar h-28 rounded-sm bg-[#14281E]" />
+                <div className="skeleton-handoff h-28 rounded-sm bg-[#14281E] loaded" />
               </div>
             ) : myActivePickups.length === 0 ? (
               <div className="py-14 text-center text-xs text-[#8CA395]">
@@ -608,7 +702,9 @@ export default function VolunteerWorkspace({
                           </p>
                         </div>
 
-                        <div className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-xs font-semibold ${isLow ? 'border-[#C25949] bg-[#2B1714] text-[#F0B8AC]' : 'border-[#C78A3B] bg-[#211B11] text-[#E5BD7E]'}`}>
+                        <div className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-xs font-semibold ${
+                          isLow ? 'border-[#C25949] bg-[#2B1714] text-[#F0B8AC]' : 'border-[#C78A3B] bg-[#211B11] text-[#E5BD7E]'
+                        }`}>
                           <ClockRingIcon className="h-3.5 w-3.5" />
                           <span>
                             {secLeft != null ? formatCountdown(secLeft) : 'Window active'}
@@ -642,18 +738,25 @@ export default function VolunteerWorkspace({
                           Verify Handover
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={busyId === dev.id}
-                          onClick={() => handleEscalate(dev)}
-                          className={`rounded-sm border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${confirmEscalateId === dev.id ? 'border-[#C25949] bg-[#C25949] text-[#F4F2EC] hover:bg-[#A84A3B]' : 'border-[#C25949] bg-[#2B1714] text-[#E6ACA2] hover:bg-[#3B1E1A]'}`}
-                        >
-                          {busyId === dev.id
-                            ? 'Escalating...'
-                            : confirmEscalateId === dev.id
-                              ? 'Confirm Escalate?'
-                              : 'Escalate'}
-                        </button>
+                        {/* Hold to Confirm for Escalate */}
+                        {confirmEscalateId === dev.id ? (
+                          <HoldToConfirm
+                            onConfirm={() => handleEscalateConfirm(dev)}
+                            label="Confirm escalate pickup"
+                            disabled={busyId === dev.id}
+                          >
+                            Confirm Escalate
+                          </HoldToConfirm>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyId === dev.id}
+                            onClick={() => setConfirmEscalateId(dev.id)}
+                            className="rounded-sm border border-[#C25949] bg-[#2B1714] px-3 py-2 text-xs font-semibold text-[#E6ACA2] hover:bg-[#3B1E1A] disabled:opacity-50"
+                          >
+                            Escalate
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
