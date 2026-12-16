@@ -248,6 +248,11 @@ export default function ScrollStages3D({ onSelectPage }) {
     }))
   );
 
+  // Velocity Tilt state
+  const [velocity, setVelocity] = useState(0);
+  const lastScrollRef = useRef({ y: 0, time: 0 });
+  const rafRef = useRef(null);
+
   useEffect(() => {
     let rafId = null;
 
@@ -261,8 +266,11 @@ export default function ScrollStages3D({ onSelectPage }) {
         const clamped = Math.max(-1.15, Math.min(1.15, offset));
         const absOffset = Math.abs(clamped);
 
+        // Add velocity-based tilt
+        const velocityTilt = Math.max(-3, Math.min(3, velocity * 0.5));
+
         return {
-          rx: clamped * 14,
+          rx: clamped * 14 + velocityTilt,
           ry: (idx % 2 === 0 ? -1 : 1) * clamped * 3.5,
           tz: -absOffset * 48,
           scale: 1 - absOffset * 0.06,
@@ -274,6 +282,15 @@ export default function ScrollStages3D({ onSelectPage }) {
     };
 
     const onScroll = () => {
+      const now = performance.now();
+      const y = window.scrollY;
+      const dt = now - lastScrollRef.current.time;
+      if (dt > 0) {
+        const v = (y - lastScrollRef.current.y) / dt * 16; // Normalize to ~60fps
+        setVelocity((prev) => prev * 0.85 + v * 0.15); // Smooth interpolation
+      }
+      lastScrollRef.current = { y, time: now };
+
       if (rafId === null) {
         rafId = window.requestAnimationFrame(update);
       }
@@ -344,7 +361,7 @@ export default function ScrollStages3D({ onSelectPage }) {
                 className="stage-3d-wrap"
               >
                 <div
-                  className={`stage-3d-surface rounded-md border p-6 sm:p-8 lg:p-10 ${
+                  className={`stage-3d-surface velocity-tilt rounded-md border p-6 sm:p-8 lg:p-10 ${
                     isDark
                       ? 'border-[#244132] bg-[#0A1611] text-[#F4F2EC]'
                       : 'border-linen bg-[#F4F2EC] text-forest'
@@ -428,10 +445,7 @@ export default function ScrollStages3D({ onSelectPage }) {
                           }`}
                         >
                           {stage.metrics.map((metric) => (
-                            <div
-                              key={metric.label}
-                              className="flex items-center justify-between py-2.5"
-                            >
+                            <div key={metric.label} className="flex items-center justify-between py-2.5">
                               <span
                                 className={`text-xs font-medium ${
                                   isDark ? 'text-[#97ADA0]' : 'text-[#526258]'

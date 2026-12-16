@@ -1,3 +1,4 @@
+import { useRef, useEffect, useState } from 'react';
 import { ArrowRightIcon, BrandMark, ChevronDownIcon } from './Icons';
 
 const PAGE_TABS = [
@@ -8,10 +9,60 @@ const PAGE_TABS = [
 ];
 
 function getInitials(name) {
-  if (!name) return 'ER';
+  if (!name) return 'EC';
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function TabPillTrack({ tabs, activeId, onSelect, className = '' }) {
+  const trackRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const [indicatorStyle, setIndicatorStyle] = useState({ transform: 'translateX(0)', width: 0 });
+
+  const updateIndicator = () => {
+    if (!trackRef.current || !indicatorRef.current) return;
+    const activeBtn = trackRef.current.querySelector('[data-active="true"]');
+    if (!activeBtn) return;
+    const trackRect = trackRef.current.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    setIndicatorStyle({
+      transform: `translateX(${btnRect.left - trackRect.left}px)`,
+      width: `${btnRect.width}px`,
+    });
+  };
+
+  useEffect(() => {
+    updateIndicator();
+    window.addEventListener('resize', updateIndicator);
+    return () => window.removeEventListener('resize', updateIndicator);
+  }, [activeId]);
+
+  return (
+    <div className={`tap-pill-track relative ${className}`} ref={trackRef}>
+      <div
+        className="tap-pill-indicator"
+        ref={indicatorRef}
+        style={indicatorStyle}
+        aria-hidden="true"
+      />
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onSelect(tab.id)}
+          data-active={activeId === tab.id}
+          className={`relative z-10 rounded-sm border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            activeId === tab.id
+              ? 'border-transparent bg-transparent text-[#F4F2EC]'
+              : 'border-transparent text-[#9BB0A3] hover:text-[#F4F2EC]'
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function Navbar({
@@ -30,46 +81,50 @@ export default function Navbar({
     (authRole === 'volunteer' ? 'volunteer' : authRole === 'recycler' ? 'recycler' : 'student');
   const roleLabel =
     displayRole === 'volunteer' ? 'Volunteer' : displayRole === 'recycler' ? 'Facility' : 'Student';
+
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const magneticBtnRef = useRef(null);
+
+  const handleMouseMove = (e) => {
+    const rect = magneticBtnRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = (e.clientX - cx) * 0.15;
+    const dy = (e.clientY - cy) * 0.15;
+    const clampedX = Math.max(-6, Math.min(6, dx));
+    const clampedY = Math.max(-6, Math.min(6, dy));
+    setMousePos({ x: clampedX, y: clampedY });
+  };
+
+  const handleMouseLeave = () => setMousePos({ x: 0, y: 0 });
+
+  const primaryCTALabel =
+    currentPage === 'overview'
+      ? 'Open Workspace'
+      : displayRole === 'volunteer'
+      ? 'Pickup Queue'
+      : displayRole === 'recycler'
+      ? 'Certify Items'
+      : 'New Submission';
+
   return (
     <header className="sticky top-0 z-40 border-b border-[#20382B] bg-[#0A1611] text-[#F4F2EC]">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={() => onSelectPage('overview')}
-          className="flex items-center gap-2.5 text-left focus:outline-none"
+          className="flex items-center gap-3 text-left focus:outline-none"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-sm border border-[#2C4A3A] bg-[#12261C] text-[#63A375]">
-            <BrandMark className="h-4 w-4" />
+          <BrandMark className="h-10 w-10 shrink-0" />
+          <span className="text-lg font-semibold tracking-tight text-[#F4F2EC]">
+            E-Cycle
           </span>
-          <div>
-            <span className="block text-sm font-semibold tracking-tight text-[#F4F2EC]">
-              E-Reclaim
-            </span>
-            <span className="block font-mono text-[10px] uppercase tracking-wider text-[#8CA395]">
-              Campus Recovery Grid
-            </span>
-          </div>
         </button>
 
-        {/* Dedicated Page Navigation */}
+        {/* Dedicated Page Navigation with Tap Pill Glide */}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary pages">
-          {PAGE_TABS.map((tab) => {
-            const active = currentPage === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSelectPage(tab.id)}
-                className={`rounded-sm border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-[#3D8C5A] bg-[#163123] text-[#F4F2EC]'
-                    : 'border-transparent text-[#9BB0A3] hover:text-[#F4F2EC]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <TabPillTrack tabs={PAGE_TABS} activeId={currentPage} onSelect={onSelectPage} />
         </nav>
 
         <div className="flex items-center gap-2.5">
@@ -116,20 +171,19 @@ export default function Navbar({
             </button>
           )}
 
+          {/* Magnetic Button - Primary CTA */}
           <button
+            ref={magneticBtnRef}
             type="button"
-            onClick={() => onSelectPage(displayRole === 'volunteer' ? 'volunteer' : displayRole === 'recycler' ? 'recycler' : 'student')}
-            className="inline-flex items-center gap-2 rounded-full bg-[#3D8C5A] px-3.5 py-1.5 text-xs font-semibold text-[#F4F2EC] transition-colors hover:bg-[#33774C]"
+            onClick={() =>
+              onSelectPage(displayRole === 'volunteer' ? 'volunteer' : displayRole === 'recycler' ? 'recycler' : 'student')
+            }
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            className="magnetic-btn inline-flex items-center gap-2 rounded-full bg-[#3D8C5A] px-3.5 py-1.5 text-xs font-semibold text-[#F4F2EC] transition-colors hover:bg-[#33774C]"
+            style={{ transform: `translate(${mousePos.x}px, ${mousePos.y}px)` }}
           >
-            <span className="hidden sm:inline">
-              {currentPage === 'overview'
-                ? 'Open Workspace'
-                : displayRole === 'volunteer'
-                  ? 'Pickup Queue'
-                  : displayRole === 'recycler'
-                    ? 'Certify Items'
-                    : 'New Submission'}
-            </span>
+            <span className="hidden sm:inline">{primaryCTALabel}</span>
             <span className="sm:hidden">Workspace</span>
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0A1611] text-[#F4F2EC]">
               <ArrowRightIcon className="h-3 w-3" />
@@ -138,25 +192,9 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Mobile page tabs */}
+      {/* Mobile page tabs with Tap Pill Glide */}
       <div className="flex items-center gap-1 overflow-x-auto border-t border-[#172C21] px-4 py-2 md:hidden">
-        {PAGE_TABS.map((tab) => {
-          const active = currentPage === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelectPage(tab.id)}
-              className={`shrink-0 rounded-sm border px-3 py-1 text-xs font-medium ${
-                active
-                  ? 'border-[#3D8C5A] bg-[#163123] text-[#F4F2EC]'
-                  : 'border-transparent text-[#9BB0A3]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+        <TabPillTrack tabs={PAGE_TABS} activeId={currentPage} onSelect={onSelectPage} className="gap-0.5" />
       </div>
     </header>
   );

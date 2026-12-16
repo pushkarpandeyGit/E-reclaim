@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authLogin, authRegister, setToken } from '../api';
 import CustomSelect from './CustomSelect';
 import { CloseIcon, ShieldLedgerIcon, UserRiderIcon } from './Icons';
@@ -14,6 +14,52 @@ const ROLE_LABEL = {
   volunteer: 'Volunteer',
   recycler: 'Facility Operator',
 };
+
+function TabPillTrack({ tabs, activeId, onSelect, className = '', renderTab }) {
+  const trackRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const [indicatorStyle, setIndicatorStyle] = useState({ transform: 'translateX(0)', width: 0 });
+
+  const updateIndicator = () => {
+    if (!trackRef.current || !indicatorRef.current) return;
+    const activeBtn = trackRef.current.querySelector('[data-active="true"]');
+    if (!activeBtn) return;
+    const trackRect = trackRef.current.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    setIndicatorStyle({
+      transform: `translateX(${btnRect.left - trackRect.left}px)`,
+      width: `${btnRect.width}px`,
+    });
+  };
+
+  useEffect(() => {
+    updateIndicator();
+    window.addEventListener('resize', updateIndicator);
+    return () => window.removeEventListener('resize', updateIndicator);
+  }, [activeId]);
+
+  return (
+    <div className={`tap-pill-track relative ${className}`} ref={trackRef}>
+      <div
+        className="tap-pill-indicator"
+        ref={indicatorRef}
+        style={indicatorStyle}
+        aria-hidden="true"
+      />
+      {tabs.map((tab) => (
+        <button
+          key={tab.value}
+          type="button"
+          onClick={() => onSelect(tab.value)}
+          data-active={activeId === tab.value}
+          className="relative z-10"
+        >
+          {renderTab(tab, activeId === tab.value)}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function AuthModal({
   open,
@@ -36,11 +82,17 @@ export default function AuthModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
+  const modalRef = useRef(null);
+  const [modalEntered, setModalEntered] = useState(false);
+
   useEffect(() => {
     if (open) {
       setRoleTab(ROLE_LABEL[initialRole] ? initialRole : 'student');
       setMode('login');
       setError(null);
+      setModalEntered(false);
+      // Trigger entrance animation
+      requestAnimationFrame(() => setModalEntered(true));
     }
   }, [open, initialRole]);
 
@@ -110,11 +162,16 @@ export default function AuthModal({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1611]/75 p-4"
     >
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest">
+      <div
+        ref={modalRef}
+        className={`origin-menu max-h-[92vh] w-full max-w-md overflow-y-auto rounded-md border border-linen bg-[#F4F2EC] p-6 text-forest ${
+          modalEntered ? '' : 'exit'
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-linen pb-4">
           <div className="flex items-center gap-2">
             <UserRiderIcon className="h-4 w-4 text-moss" />
-            <h3 className="text-base font-semibold">Log In to E-Reclaim</h3>
+            <h3 className="text-base font-semibold">Log In to E-Cycle</h3>
           </div>
           <button
             type="button"
@@ -126,44 +183,51 @@ export default function AuthModal({
           </button>
         </div>
 
-        {/* Role Selector Tabs */}
-        <div className="mt-4 grid grid-cols-3 gap-1 rounded-sm border border-linen bg-paper p-1">
-          {ROLE_TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              onClick={() => switchRole(tab.value)}
-              className={`rounded-sm py-2 text-xs font-semibold transition-colors ${
-                roleTab === tab.value
-                  ? 'bg-forest text-[#F4F2EC]'
-                  : 'text-[#55665B] hover:text-forest'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Role Selector Tabs with Tap Pill Glide */}
+        <div className="mt-4">
+          <TabPillTrack
+            tabs={ROLE_TABS}
+            activeId={roleTab}
+            onSelect={switchRole}
+            renderTab={(tab, active) => (
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1.5 rounded-sm py-2 px-3 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-forest text-[#F4F2EC]'
+                    : 'text-[#55665B] hover:text-forest'
+                }`}
+              >
+                <tab.icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            )}
+          />
         </div>
 
-        {/* Sign In / Create Account Mode */}
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-sm border border-linen bg-paper p-1">
-          {[
-            ['login', 'Sign In'],
-            ['register', 'Create Account'],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => {
-                setMode(value);
-                setError(null);
-              }}
-              className={`rounded-sm py-1.5 text-xs font-semibold transition-colors ${
-                mode === value ? 'bg-[#E3EFE7] text-forest' : 'text-[#55665B] hover:text-forest'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* Sign In / Create Account Mode with Tap Pill Glide */}
+        <div className="mt-3">
+          <TabPillTrack
+            tabs={[
+              { value: 'login', label: 'Sign In' },
+              { value: 'register', label: 'Create Account' },
+            ]}
+            activeId={mode}
+            onSelect={(value) => {
+              setMode(value);
+              setError(null);
+            }}
+            renderTab={(tab, active) => (
+              <button
+                type="button"
+                className={`inline-flex items-center rounded-sm py-1.5 px-3 text-xs font-semibold transition-colors ${
+                  active ? 'bg-[#E3EFE7] text-forest' : 'text-[#55665B] hover:text-forest'
+                }`}
+              >
+                {tab.label}
+              </button>
+            )}
+          />
         </div>
 
         {/* Registered Accounts: picking one fills the email, password still required */}
@@ -209,9 +273,7 @@ export default function AuthModal({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3 border-t border-linen pt-4">
           <p className="font-mono text-[10px] uppercase tracking-wider text-[#55665B]">
-            {isRegister
-              ? `Create ${ROLE_LABEL[roleTab]} Account`
-              : `Sign In as ${ROLE_LABEL[roleTab]}`}
+            {isRegister ? `Create ${ROLE_LABEL[roleTab]} Account` : `Sign In as ${ROLE_LABEL[roleTab]}`}
           </p>
 
           {isRegister && (
@@ -276,8 +338,8 @@ export default function AuthModal({
             {saving
               ? 'Please wait...'
               : isRegister
-                ? `Create ${ROLE_LABEL[roleTab]} Account`
-                : `Sign In to ${ROLE_LABEL[roleTab]} Portal`}
+              ? `Create ${ROLE_LABEL[roleTab]} Account`
+              : `Sign In to ${ROLE_LABEL[roleTab]} Portal`}
           </button>
 
           <p className="text-center text-[11px] leading-relaxed text-[#55665B]">

@@ -63,6 +63,56 @@ function RadialGauge({ value, total, label, accent = '#63A375' }) {
   );
 }
 
+function ViewPillTrack({ tabs, activeId, onSelect, className = '' }) {
+  const trackRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const [indicatorStyle, setIndicatorStyle] = useState({ transform: 'translateX(0)', width: 0 });
+
+  const updateIndicator = () => {
+    if (!trackRef.current || !indicatorRef.current) return;
+    const activeBtn = trackRef.current.querySelector('[data-active="true"]');
+    if (!activeBtn) return;
+    const trackRect = trackRef.current.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    setIndicatorStyle({
+      transform: `translateX(${btnRect.left - trackRect.left}px)`,
+      width: `${btnRect.width}px`,
+    });
+  };
+
+  useEffect(() => {
+    updateIndicator();
+    window.addEventListener('resize', updateIndicator);
+    return () => window.removeEventListener('resize', updateIndicator);
+  }, [activeId]);
+
+  return (
+    <div className={`tap-pill-track relative inline-flex ${className}`} ref={trackRef}>
+      <div
+        className="tap-pill-indicator"
+        ref={indicatorRef}
+        style={indicatorStyle}
+        aria-hidden="true"
+      />
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onSelect(tab.id)}
+          data-active={activeId === tab.id}
+          className={`relative z-10 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors ${
+            activeId === tab.id
+              ? 'bg-[#3D8C5A] text-[#F4F2EC]'
+              : 'text-[#9BB0A3] hover:text-[#F4F2EC]'
+          }`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CampusTelemetryMap({
   locations,
   roleMode = 'student', // 'student' | 'volunteer'
@@ -84,6 +134,9 @@ export default function CampusTelemetryMap({
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const layerGroupRef = useRef(null);
+
+  // Toggle Squash state for view mode switcher
+  const [squashTrigger, setSquashTrigger] = useState(0);
 
   useEffect(() => {
     if (focusBlockCode) {
@@ -186,13 +239,7 @@ export default function CampusTelemetryMap({
 
       const icon = L.divIcon({
         className: 'ereclaim-block-marker',
-        html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:${
-          isSelected ? 30 : 24
-        }px;height:${isSelected ? 30 : 24}px;background:${
-          isSelected ? '#F4F2EC' : waiting > 0 ? '#D4CEC0' : '#859B8E'
-        };color:#0A1611;border:2px solid #0A1611;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;">${
-          loc.code
-        }${badgeHtml}</div>`,
+        html: `<div style="position:relative;display:flex;align-items:center;justify-content:center;width:${isSelected ? 30 : 24}px;height:${isSelected ? 30 : 24}px;background:${isSelected ? '#F4F2EC' : waiting > 0 ? '#D4CEC0' : '#859B8E'};color:#0A1611;border:2px solid #0A1611;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;">${loc.code}${badgeHtml}</div>`,
         iconSize: [isSelected ? 30 : 24, isSelected ? 30 : 24],
         iconAnchor: [isSelected ? 15 : 12, isSelected ? 15 : 12],
       });
@@ -235,16 +282,8 @@ export default function CampusTelemetryMap({
       const icon = L.divIcon({
         className: 'ereclaim-vol-marker',
         html: `<div style="display:flex;align-items:center;gap:5px;transform:translate(-9px,-9px);pointer-events:auto;">
-          <span style="display:inline-block;width:16px;height:16px;border-radius:9999px;background:${
-            isSelf ? '#C78A3B' : vol.is_active ? '#63A375' : '#6A756E'
-          };border:2px solid #0A1611;box-shadow:0 0 0 2px ${
-          isBest ? '#63A375' : 'transparent'
-        };"></span>
-          <span style="background:#0F2018;border:1px solid ${
-            isSelf ? '#C78A3B' : isBest ? '#63A375' : '#2A4B3A'
-          };color:#F4F2EC;padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;white-space:nowrap;">${
-          isSelf ? 'You · ' : ''
-        }${vol.name} (${vol.distance_m ?? '?'}m)</span>
+          <span style="display:inline-block;width:16px;height:16px;border-radius:9999px;background:${isSelf ? '#C78A3B' : vol.is_active ? '#63A375' : '#6A756E'};border:2px solid #0A1611;box-shadow:0 0 0 2px ${isBest ? '#63A375' : 'transparent'};"></span>
+          <span style="background:#0F2018;border:1px solid ${isSelf ? '#C78A3B' : isBest ? '#63A375' : '#2A4B3A'};color:#F4F2EC;padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;white-space:nowrap;">${isSelf ? 'You · ' : ''}${vol.name} (${vol.distance_m ?? '?'}m)</span>
         </div>`,
         iconSize: [18, 18],
         iconAnchor: [0, 0],
@@ -255,9 +294,7 @@ export default function CampusTelemetryMap({
           kind: 'Volunteer Rider',
           title: vol.name,
           status: vol.is_active ? 'ONLINE' : 'OFFLINE',
-          details: `${vol.distance_m ?? '?'}m from ${selectedBlock}${
-            isBest ? ' · Closest available rider' : ''
-          }`,
+          details: `${vol.distance_m ?? '?'}m from ${selectedBlock}${isBest ? ' · Closest available rider' : ''}`,
         });
       });
 
@@ -274,19 +311,15 @@ export default function CampusTelemetryMap({
         const borderCol = isMatched
           ? '#C78A3B'
           : rec.compliant
-            ? '#63A375'
-            : '#C25949';
+          ? '#63A375'
+          : '#C25949';
         const bgCol = rec.compliant ? '#133122' : '#311715';
 
         const icon = L.divIcon({
           className: 'ereclaim-rec-marker',
           html: `<div style="display:flex;align-items:center;gap:5px;transform:translate(-9px,-9px);">
             <span style="display:inline-block;width:16px;height:16px;border-radius:2px;background:${bgCol};border:2px solid ${borderCol};"></span>
-            <span style="background:#0B1712;border:1px solid ${borderCol};color:${
-            rec.compliant ? '#F4F2EC' : '#E6ACA2'
-          };padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;white-space:nowrap;">${rec.name
-            .replace('M/s. ', '')
-            .slice(0, 20)}</span>
+            <span style="background:#0B1712;border:1px solid ${borderCol};color:${rec.compliant ? '#F4F2EC' : '#E6ACA2'};padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:10px;white-space:nowrap;">${rec.name.replace('M/s. ', '').slice(0, 20)}</span>
           </div>`,
           iconSize: [18, 18],
           iconAnchor: [0, 0],
@@ -385,15 +418,23 @@ export default function CampusTelemetryMap({
     badge: loc.code,
   }));
 
+  const viewTabs = [
+    { id: 'campus', label: 'Campus Blocks' },
+    { id: 'corridor', label: '25km CPCB Corridor' },
+  ];
+
+  const handleViewModeChange = (mode) => {
+    setSquashTrigger((t) => t + 1);
+    setViewMode(mode);
+  };
+
   return (
     <div className="rounded-md border border-[#1E3629] bg-[#0A1611] p-5 text-[#F4F2EC] sm:p-6">
       {/* Header controls inside z-30 so dropdowns always float ABOVE map tiles */}
       <div className="relative z-30 mb-6 flex flex-col justify-between gap-4 border-b border-[#1D3528] pb-5 lg:flex-row lg:items-end">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-[#63A375]">
-            {roleMode === 'volunteer'
-              ? 'Pickup Demand & Route Map'
-              : 'Live Pickup Tracking Map'}
+            {roleMode === 'volunteer' ? 'Pickup Demand & Route Map' : 'Live Pickup Tracking Map'}
           </p>
           <h3 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#F4F2EC]">
             {roleMode === 'volunteer'
@@ -403,30 +444,13 @@ export default function CampusTelemetryMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-sm border border-[#244132] bg-[#0F2018] p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('campus')}
-              className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === 'campus'
-                  ? 'bg-[#3D8C5A] text-[#F4F2EC]'
-                  : 'text-[#9BB0A3] hover:text-[#F4F2EC]'
-              }`}
-            >
-              Campus Blocks
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('corridor')}
-              className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === 'corridor'
-                  ? 'bg-[#3D8C5A] text-[#F4F2EC]'
-                  : 'text-[#9BB0A3] hover:text-[#F4F2EC]'
-              }`}
-            >
-              25km CPCB Corridor
-            </button>
-          </div>
+          {/* View Mode Switcher with Toggle Squash & Tap Pill Glide */}
+          <ViewPillTrack
+            tabs={viewTabs}
+            activeId={viewMode}
+            onSelect={handleViewModeChange}
+            className={`toggle-squash ${squashTrigger % 2 === 1 ? 'toggle-squash' : ''}`}
+          />
 
           <div className="w-40">
             <CustomSelect
@@ -496,7 +520,7 @@ export default function CampusTelemetryMap({
 
           <div className="relative overflow-hidden rounded-sm border border-[#193024] bg-[#08120E]">
             {loading && (
-              <div className="skeleton-bar absolute inset-0 z-20 bg-[#0D1C15]/80" />
+              <div className="skeleton-handoff absolute inset-0 z-20 bg-[#0D1C15]/80 loaded" />
             )}
             <div
               ref={mapContainerRef}
@@ -560,8 +584,8 @@ export default function CampusTelemetryMap({
 
             {loading ? (
               <div className="mt-3 space-y-2">
-                <div className="skeleton-bar h-12 rounded-sm bg-[#162C21]" />
-                <div className="skeleton-bar h-12 rounded-sm bg-[#162C21]" />
+                <div className="skeleton-handoff h-12 rounded-sm bg-[#162C21] loaded" />
+                <div className="skeleton-handoff h-12 rounded-sm bg-[#162C21] loaded" />
               </div>
             ) : (
               <div className="mt-3 space-y-2">
@@ -585,8 +609,8 @@ export default function CampusTelemetryMap({
                         isSelf
                           ? 'border-[#C78A3B] bg-[#1E2216]'
                           : isBest
-                            ? 'border-[#3D8C5A] bg-[#142D20]'
-                            : 'border-[#1B3327] bg-[#0B1712] hover:border-[#2C503D]'
+                          ? 'border-[#3D8C5A] bg-[#142D20]'
+                          : 'border-[#1B3327] bg-[#0B1712] hover:border-[#2C503D]'
                       }`}
                     >
                       <div>
@@ -626,8 +650,8 @@ export default function CampusTelemetryMap({
 
             {loading ? (
               <div className="mt-3 space-y-2">
-                <div className="skeleton-bar h-14 rounded-sm bg-[#162C21]" />
-                <div className="skeleton-bar h-14 rounded-sm bg-[#162C21]" />
+                <div className="skeleton-handoff h-14 rounded-sm bg-[#162C21] loaded" />
+                <div className="skeleton-handoff h-14 rounded-sm bg-[#162C21] loaded" />
               </div>
             ) : (
               <div className="mt-3 max-h-[210px] space-y-2 overflow-y-auto pr-1">

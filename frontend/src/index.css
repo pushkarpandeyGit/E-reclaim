@@ -250,3 +250,182 @@
   50% { opacity: 0.25; }
 }
 .qr-blink { animation: qrBlink 1.8s ease-in-out infinite; }
+
+/* ============================================================================
+   10 HIGH-CRAFT TRANSITIONS
+   ============================================================================ */
+
+/* 1. Toggle Squash - Spring squash-and-settle physics */
+@keyframes toggleSquash {
+  0% { transform: scale(1); }
+  30% { transform: scaleX(1.09) scaleY(0.91); }
+  60% { transform: scaleX(0.96) scaleY(1.04); }
+  100% { transform: scale(1); }
+}
+.toggle-squash { animation: toggleSquash 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* 2. Hold to Confirm - 850ms press-and-hold progress fill ring */
+@keyframes holdFill {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.hold-ring {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: holdFill 850ms linear forwards;
+}
+.hold-ring-bg { stroke: #244132; }
+.hold-ring-fg { stroke: #3D8C5A; }
+
+/* 3. Magnetic Button - Pointer-following magnetic micro-pull */
+.magnetic-btn {
+  transition: transform 120ms ease-out;
+  will-change: transform;
+}
+
+/* 4. Tap Pill Glide - Shared sliding indicator pill */
+.tap-pill-track {
+  position: relative;
+  overflow: visible;
+}
+.tap-pill-indicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  background: #3D8C5A;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 5. Skeleton Handoff - Smooth opacity + 4px vertical settle */
+.skeleton-handoff {
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 220ms ease-out, transform 220ms ease-out;
+}
+.skeleton-handoff.loaded {
+  opacity: 1;
+  transform: translateY(0);
+}
+.skeleton-bar {
+  animation: skeletonPulse 1.5s ease-in-out infinite;
+}
+@keyframes skeletonSettle {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+.skeleton-exit { animation: skeletonSettle 180ms ease-out forwards; }
+
+/* 6. Button to Progress - Morph submit button into progress track */
+.btn-progress-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: width 200ms ease-out, padding 200ms ease-out;
+}
+.btn-progress-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #E3EFE7;
+  overflow: hidden;
+  position: relative;
+}
+.btn-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #3D8C5A, #63A375);
+  border-radius: 2px;
+  animation: progressFill 1200ms ease-in-out infinite;
+  transform-origin: left center;
+}
+@keyframes progressFill {
+  0% { width: 0%; transform: translateX(-100%); }
+  50% { width: 60%; transform: translateX(0%); }
+  100% { width: 100%; transform: translateX(100%); }
+}
+.btn-cancel-pill {
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.btn-cancel-pill.enter { opacity: 1; transform: scale(1); }
+.btn-cancel-pill.exit { opacity: 0; transform: scale(0.9); }
+
+/* 7. Origin-Aware Menu - Animate from trigger anchor */
+.origin-menu {
+  transform-origin: top left;
+  animation: originMenuIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes originMenuIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.origin-menu.exit { animation: originMenuOut 120ms ease-in both; }
+@keyframes originMenuOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.96); }
+}
+
+/* 8. Search Expand - Compact pill expands horizontally on focus */
+.search-expand {
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), padding 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  min-width: 48px;
+}
+.search-expand.expanded { width: 100%; min-width: 240px; }
+
+/* 9. Velocity Tilt - Scroll-velocity driven rotateX/skewY inertia */
+.velocity-tilt {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 80ms linear;
+}
+
+/* 10. Liquid Heart - Liquid fill upward wave clip-path */
+.liquid-heart {
+  position: relative;
+  overflow: hidden;
+}
+.liquid-heart svg { display: block; }
+.liquid-heart .heart-shape { transition: fill 200ms ease-out; }
+.liquid-heart .liquid-fill {
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.liquid-heart.active .liquid-fill {
+  clip-path: inset(0 0 0 0);
+}
+.liquid-heart .liquid-wave {
+  animation: liquidWave 1200ms ease-in-out infinite;
+}
+@keyframes liquidWave {
+  0%, 100% { transform: translateX(-50%) translateY(0) scaleY(1); }
+  50% { transform: translateX(-50%) translateY(-4px) scaleY(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-squash,
+  .hold-ring,
+  .magnetic-btn,
+  .tap-pill-indicator,
+  .skeleton-handoff,
+  .skeleton-exit,
+  .btn-progress-track,
+  .btn-progress-fill,
+  .btn-cancel-pill,
+  .origin-menu,
+  .search-expand,
+  .velocity-tilt,
+  .liquid-fill,
+  .liquid-wave {
+    animation: none !important;
+    transition: none !important;
+  }
+  .tap-pill-indicator { transition: none !important; }
+  .skeleton-handoff { opacity: 1; transform: none; }
+  .btn-cancel-pill { opacity: 1; transform: none; }
+  .origin-menu { opacity: 1; transform: none; }
+  .search-expand { width: 100%; min-width: 240px; }
+  .liquid-heart .liquid-fill { clip-path: inset(0 0 0 0); }
+}

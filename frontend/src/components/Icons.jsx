@@ -1,10 +1,36 @@
-export function BrandMark({ className = 'w-5 h-5' }) {
+export function BrandMark({ className = 'w-6 h-6' }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className={className}>
-      <path d="M4 12a8 8 0 0 1 13.6-5.7" strokeLinecap="square" />
-      <path d="M20 12a8 8 0 0 1-13.6 5.7" strokeLinecap="square" />
-      <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
-      <path d="M12 4v3M12 17v3M4 12h3M17 12h3" strokeLinecap="square" />
+    <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
+      {/* Outer open sage-moss circuit arc with lower-right opening */}
+      <path
+        d="M 29.8 18.2 A 12.8 12.8 0 1 0 23.8 27.3"
+        stroke="#3D8C5A"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+      />
+      {/* Upper inner eye dome completing the lowercase e */}
+      <path
+        d="M 11.2 13.8 A 5.9 5.9 0 0 1 22.8 13.8 Z"
+        stroke="#4F9B6B"
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      {/* Parallel lower-inner sage-moss trace */}
+      <path
+        d="M 11.2 19.2 A 6.2 6.2 0 0 0 20.6 22.4"
+        stroke="#4F9B6B"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {/* Main warm-bone lowercase e trace + 45-degree pin node */}
+      <path
+        d="M 7.8 16.5 H 26.5 A 9.5 9.5 0 1 0 23.7 23.2 L 28.4 27.9"
+        stroke="#F4F2EC"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="30.2" cy="29.7" r="2.2" stroke="#F4F2EC" strokeWidth="1.9" fill="#0A1611" />
     </svg>
   );
 }

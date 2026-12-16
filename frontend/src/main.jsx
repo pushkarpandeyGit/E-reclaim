@@ -1,4 +1,4 @@
-// What this file does in E-Reclaim:
+// What this file does in E-Cycle:
 // Entry point that mounts our main <App /> component into the <div id="root"> in index.html.
 
 import React from 'react' // Core React library

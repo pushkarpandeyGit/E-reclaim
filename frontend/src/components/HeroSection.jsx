@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   ArrowRightIcon,
+  BrandMark,
   LayersIcon,
   MapPinIcon,
   ShieldLedgerIcon,
@@ -38,6 +39,41 @@ const DECK_LAYERS = [
     bgClass: 'bg-[#13291E]',
   },
 ];
+
+// Magnetic Button component
+function MagneticButton({ children, className = '', onClick, ...props }) {
+  const ref = useRef(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  const handleMouseMove = (e) => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = (e.clientX - cx) * 0.12;
+    const dy = (e.clientY - cy) * 0.12;
+    const clampedX = Math.max(-6, Math.min(6, dx));
+    const clampedY = Math.max(-6, Math.min(6, dy));
+    setMousePos({ x: clampedX, y: clampedY });
+  };
+
+  const handleMouseLeave = () => setMousePos({ x: 0, y: 0 });
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={`magnetic-btn inline-flex items-center gap-2 ${className}`}
+      style={{ transform: `translate(${mousePos.x}px, ${mousePos.y}px)` }}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function HeroSection({ stats, loading, onSelectPage }) {
   const [activeLayerId, setActiveLayerId] = useState('custody');
@@ -114,33 +150,31 @@ export default function HeroSection({ stats, loading, onSelectPage }) {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
+            <MagneticButton
               onClick={() => onSelectPage('student')}
-              className="inline-flex items-center gap-3 rounded-full bg-[#F4F2EC] px-5 py-2.5 text-sm font-semibold text-[#0A1611] transition-colors hover:bg-[#EAE6DC]"
+              className="rounded-full bg-[#F4F2EC] px-5 py-2.5 text-sm font-semibold text-[#0A1611] transition-colors hover:bg-[#EAE6DC]"
             >
               <span>Enter Student Portal</span>
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0A1611] text-[#F4F2EC]">
                 <ArrowRightIcon className="h-3.5 w-3.5" />
               </span>
-            </button>
+            </MagneticButton>
 
-            <button
-              type="button"
+            <MagneticButton
               onClick={() => onSelectPage('volunteer')}
               className="inline-flex items-center gap-2 rounded-full border border-[#2D503E] bg-[#0F2018] px-5 py-2.5 text-sm font-medium text-[#E5E2D9] transition-colors hover:border-[#63A375]"
             >
               <MapPinIcon className="h-4 w-4 text-[#63A375]" />
               <span>Volunteer Dispatch Console</span>
-            </button>
+            </MagneticButton>
           </div>
 
           {loading ? (
             <div className="mt-8 grid grid-cols-4 gap-2.5">
-              <div className="skeleton-bar h-14 rounded-sm bg-[#142A1F]" />
-              <div className="skeleton-bar h-14 rounded-sm bg-[#142A1F]" />
-              <div className="skeleton-bar h-14 rounded-sm bg-[#142A1F]" />
-              <div className="skeleton-bar h-14 rounded-sm bg-[#142A1F]" />
+              <div className="skeleton-handoff h-14 rounded-sm bg-[#142A1F] loaded" />
+              <div className="skeleton-handoff h-14 rounded-sm bg-[#142A1F] loaded" />
+              <div className="skeleton-handoff h-14 rounded-sm bg-[#142A1F] loaded" />
+              <div className="skeleton-handoff h-14 rounded-sm bg-[#142A1F] loaded" />
             </div>
           ) : (
             <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -174,35 +208,16 @@ export default function HeroSection({ stats, loading, onSelectPage }) {
 
         {/* Right Interactive 3D Stepped Plane Architecture (opaque layers, zero text overlap) */}
         <div className="relative lg:col-span-6">
-          <div className="floaty absolute -top-7 right-3 z-20 hidden h-20 w-20 items-center justify-center rounded-full border border-[#2F5B44] bg-[#0A1611] sm:flex" aria-hidden="true">
-            <svg viewBox="0 0 80 80" className="h-16 w-16">
-              <defs>
-                <marker id="heroArrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
-                  <path d="M0 0 L10 5 L0 10 z" fill="#E5BD7E" />
-                </marker>
-                <marker id="heroArrowSage" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
-                  <path d="M0 0 L10 5 L0 10 z" fill="#63A375" />
-                </marker>
-                <marker id="heroArrowLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
-                  <path d="M0 0 L10 5 L0 10 z" fill="#8FD0A4" />
-                </marker>
-              </defs>
-              <g className="spin-slow" style={{ animationDuration: '16s' }}>
-                <path d="M40 10 A30 30 0 0 1 66 55" fill="none" stroke="#E5BD7E" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowAmber)" />
-                <path d="M45 70 A30 30 0 0 1 10 45" fill="none" stroke="#63A375" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowSage)" />
-                <path d="M10 35 A30 30 0 0 1 40 10" fill="none" stroke="#8FD0A4" strokeWidth="2.6" strokeLinecap="round" markerEnd="url(#heroArrowLight)" />
-              </g>
-              <path d="M40 32 L47 45 H33 Z" fill="none" stroke="#F4F2EC" strokeWidth="2" strokeLinejoin="round" />
-              <circle cx="40" cy="43" r="2.4" fill="#F4F2EC" />
-            </svg>
+          <div className="floaty absolute -top-6 -right-3 z-20 hidden h-16 w-16 items-center justify-center rounded-full border border-[#2F5B44] bg-[#0A1611] sm:flex" aria-hidden="true">
+            <BrandMark className="h-10 w-10" />
           </div>
           <div
             onMouseMove={handleMouseMove}
             onMouseLeave={resetPointer}
-            className="rounded-md border border-[#244132] bg-[#0D1D16] p-5"
+            className="rounded-md border border-[#244132] bg-[#0D1D16] p-5 velocity-tilt"
             style={{ perspective: '1300px' }}
           >
-            <div className="mb-4 flex items-center justify-between border-b border-[#1A3125] pb-3">
+            <div className="mb-4 flex items-center justify-between border-b border-[#1A3125] pb-3 pr-14">
               <div className="flex items-center gap-2">
                 <LayersIcon className="h-4 w-4 text-[#63A375]" />
                 <span className="font-mono text-[11px] uppercase tracking-wider text-[#B1C3B8]">
@@ -232,9 +247,7 @@ export default function HeroSection({ stats, loading, onSelectPage }) {
                     type="button"
                     onClick={() => setActiveLayerId(layer.id)}
                     style={{
-                      transform: `translateZ(${isSelected ? 26 : 0}px) translateX(${
-                        isSelected ? 0 : xOffset
-                      }px)`,
+                      transform: `translateZ(${isSelected ? 26 : 0}px) translateX(${isSelected ? 0 : xOffset}px)`,
                       transition: 'transform 0.25s ease-out, border-color 0.2s ease',
                     }}
                     className={`block w-full rounded-sm border p-4 text-left ${layer.bgClass} ${

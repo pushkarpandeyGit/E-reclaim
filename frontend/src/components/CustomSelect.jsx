@@ -11,7 +11,18 @@ export default function CustomSelect({
   compact = false,
 }) {
   const [open, setOpen] = useState(false);
+  const [animateIn, setAnimateIn] = useState(false);
   const rootRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (open) {
+      setAnimateIn(false);
+      requestAnimationFrame(() => setAnimateIn(true));
+    } else {
+      setAnimateIn(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     const onOutside = (e) => {
@@ -33,6 +44,10 @@ export default function CustomSelect({
   const selected = options.find((o) => o.value === value) || options[0];
   const isDark = theme === 'dark';
 
+  const dropdownStyle = isDark
+    ? 'border-[#2D503E] bg-[#0B1712] text-[#F4F2EC]'
+    : 'border-forest bg-[#F4F2EC] text-forest';
+
   return (
     <div ref={rootRef} className="relative">
       {label && (
@@ -49,6 +64,7 @@ export default function CustomSelect({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
+        aria-haspopup="listbox"
         className={`flex w-full items-center justify-between gap-3 rounded-sm border text-left transition-colors focus:outline-none ${
           compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2.5 text-sm'
         } ${
@@ -93,11 +109,12 @@ export default function CustomSelect({
 
       {open && (
         <div
-          className={`absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-sm border ${
-            isDark
-              ? 'border-[#2D503E] bg-[#0B1712] text-[#F4F2EC]'
-              : 'border-forest bg-[#F4F2EC] text-forest'
-          }`}
+          ref={dropdownRef}
+          className={`origin-menu absolute left-0 right-0 z-40 mt-1 max-h-64 overflow-y-auto rounded-sm ${dropdownStyle}`}
+          style={{
+            transformOrigin: 'top left',
+            animation: animateIn ? 'originMenuIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both' : 'originMenuOut 120ms ease-in both',
+          }}
         >
           <ul className={`divide-y ${isDark ? 'divide-[#172C21]' : 'divide-linen'}`}>
             {options.map((opt) => {
@@ -116,8 +133,8 @@ export default function CustomSelect({
                           ? 'bg-[#163123] text-[#F4F2EC]'
                           : 'hover:bg-[#11241A]'
                         : isSelected
-                          ? 'bg-[#E3EFE7] text-[#122119]'
-                          : 'hover:bg-paper'
+                        ? 'bg-[#E3EFE7] text-[#122119]'
+                        : 'hover:bg-paper'
                     }`}
                   >
                     <div className="min-w-0">

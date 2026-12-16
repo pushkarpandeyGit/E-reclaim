@@ -4,7 +4,7 @@ import { BrandMark, CloseIcon } from './Icons';
 const LEGAL_COPY = {
   privacy: {
     title: 'Privacy Policy',
-    body: 'E-Reclaim stores only campus participant names, institutional emails, pickup block coordinates, uploaded hardware photos, verification signatures, and tamper-evident custody audit trails required to validate electronics recovery.',
+    body: 'E-Cycle stores only campus participant names, institutional emails, pickup block coordinates, uploaded hardware photos, verification signatures, and tamper-evident custody audit trails required to validate electronics recovery.',
   },
   terms: {
     title: 'Terms of Service',
@@ -12,7 +12,7 @@ const LEGAL_COPY = {
   },
   cpcb: {
     title: 'CPCB Compliance Standard',
-    body: 'Facilities listed in the E-Reclaim corridor are checked against Tamil Nadu Pollution Control Board and CPCB registration statuses, category permissions, and a strict 25 km collection radius.',
+    body: 'Facilities listed in the E-Cycle corridor are checked against Tamil Nadu Pollution Control Board and CPCB registration statuses, category permissions, and a strict 25 km collection radius.',
   },
 };
 
@@ -27,7 +27,7 @@ export default function Footer({ onSelectPage }) {
           <div className="md:col-span-5">
             <div className="flex items-center gap-2.5 text-[#F4F2EC]">
               <BrandMark className="h-5 w-5 text-[#63A375]" />
-              <span className="text-base font-semibold tracking-tight">E-Reclaim</span>
+              <span className="text-base font-semibold tracking-tight">E-Cycle</span>
             </div>
             <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#8CA395]">
               Traceable campus electronics recovery platform pairing automated condition triage with verified CPCB collection and custody audits.
@@ -115,7 +115,7 @@ export default function Footer({ onSelectPage }) {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] text-[#789082]">
-          <span>E-Reclaim Campus Custody Network</span>
+          <span>E-Cycle Campus Custody Network</span>
           <span>Authorized CPCB Routing · Tamper-Evident Audit</span>
         </div>
       </div>
