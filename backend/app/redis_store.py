@@ -157,8 +157,11 @@ Logic for set_escalation_window():
 3. Persist in Redis with a 24h TTL so stale escalation metadata cleans itself up automatically.
 """
 def set_escalation_window(device_id: int, sla_seconds: int) -> None:
-    """Remember the active SLA window in Redis so Escalation Agent reuses it for the next volunteer."""
+    """Remember the active SLA window in Redis; reset prior exhausted cycle on a fresh claim."""
     state = get_escalation_state(device_id)
+    if state.get("needs_admin"):
+        state["skipped_volunteer_ids"] = []
+        state["escalation_count"] = 0
     state["sla_seconds"] = sla_seconds
     state["needs_admin"] = False
     redis_client.set(f"escalation:state:{device_id}", json.dumps(state), ex=86400)

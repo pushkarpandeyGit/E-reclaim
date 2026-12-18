@@ -328,6 +328,29 @@ export default function StudentInspectWorkspace({
     loadFeed();
   }, [statusFilter, syncVersion]);
 
+  // Keep Live Campus Activity and device feed auto-updating in background
+  useEffect(() => {
+    let cancelled = false;
+    const pollActivity = async () => {
+      try {
+        const [devs, act] = await Promise.all([
+          fetchDevices({ status: statusFilter || undefined }),
+          fetchActivity(8).catch(() => null),
+        ]);
+        if (cancelled) return;
+        if (Array.isArray(devs)) setDevices(devs);
+        if (act?.events) setActivity(act.events);
+      } catch {
+        // Ignore transient poll errors
+      }
+    };
+    const timer = setInterval(pollActivity, 4500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [statusFilter]);
+
   // Keep the verdict pinned to the signed-in student's own latest submission.
   // Switching profile must never surface another student's device, QR, or OTP.
   useEffect(() => {

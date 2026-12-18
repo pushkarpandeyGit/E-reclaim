@@ -312,10 +312,17 @@ export default function VolunteerWorkspace({
 
     const refreshTimers = async () => {
       const fetchedAt = Date.now();
+      let queueChanged = false;
       const entries = await Promise.all(
         assignedDevices.map(async (dev) => {
           try {
             const live = await fetchLiveStatus(dev.id);
+            if (
+              live.status !== dev.status ||
+              (live.volunteer_name && live.volunteer_name !== dev.assigned_volunteer_name)
+            ) {
+              queueChanged = true;
+            }
             return [dev.id, { remaining: live.sla_seconds_remaining, fetchedAt }];
           } catch {
             return [dev.id, { remaining: null, fetchedAt }];
@@ -324,6 +331,14 @@ export default function VolunteerWorkspace({
       );
       if (!cancelled) {
         setLiveTimers(Object.fromEntries(entries));
+        if (queueChanged) {
+          try {
+            const all = await fetchDevices();
+            if (!cancelled && Array.isArray(all)) setDevices(all);
+          } catch {
+            // Ignore transient refresh error
+          }
+        }
       }
     };
 
