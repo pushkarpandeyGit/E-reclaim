@@ -4,6 +4,7 @@
 
 import base64
 import os
+import ssl
 from celery import Celery
 from celery.result import AsyncResult
 from fastapi import HTTPException
@@ -15,10 +16,17 @@ from app.redis_store import push_activity
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 
+_celery_kwargs = {}
+if REDIS_URL.startswith("rediss://"):
+    _ssl_opts = {"ssl_cert_reqs": ssl.CERT_NONE}
+    _celery_kwargs["broker_use_ssl"] = _ssl_opts
+    _celery_kwargs["redis_backend_use_ssl"] = _ssl_opts
+
 celery_app = Celery(
     "reclaim_worker",
     broker=REDIS_URL,   # Redis stores queued/delayed jobs waiting for worker
     backend=REDIS_URL,  # Redis stores task status & return values
+    **_celery_kwargs,
 )
 
 
