@@ -78,6 +78,7 @@ export default function AuthModal({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [blockCode, setBlockCode] = useState('D1');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -89,6 +90,7 @@ export default function AuthModal({
     if (open) {
       setRoleTab(ROLE_LABEL[initialRole] ? initialRole : 'student');
       setMode('login');
+      setShowPassword(false);
       setError(null);
       setModalEntered(false);
       // Trigger entrance animation
@@ -144,6 +146,7 @@ export default function AuthModal({
           : await authLogin(roleTab, { email, password });
       setToken(res.access_token);
       setPassword('');
+      setShowPassword(false);
       setName('');
       await onAuthenticated(roleTab, res.user, res.access_token);
       onClose();
@@ -304,14 +307,40 @@ export default function AuthModal({
 
           <div>
             <label className="block text-xs font-medium text-forest">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={isRegister ? 'At least 6 characters' : 'Your account password'}
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              className="mt-1 w-full rounded-sm border border-linen bg-paper px-3 py-2 text-xs text-forest focus:border-forest focus:outline-none"
-            />
+            <div className="relative mt-1">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={isRegister ? 'At least 6 characters' : 'Your account password'}
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                className="w-full rounded-sm border border-linen bg-paper py-2 pl-3 pr-14 text-xs text-forest focus:border-forest focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#55665B] hover:bg-bone hover:text-forest"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  {showPassword ? (
+                    <>
+                      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C6.5 20 2.73 15.5 1 12c.73-1.48 1.94-3.27 3.62-4.82" />
+                      <path d="M9.9 4.24A10.8 10.8 0 0 1 12 4c5.5 0 9.27 4.5 11 8-.65 1.32-1.66 2.86-3.04 4.24" />
+                      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                      <path d="M3 3l18 18" />
+                    </>
+                  ) : (
+                    <>
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </>
+                  )}
+                </svg>
+                <span>{showPassword ? 'Hide' : 'Show'}</span>
+              </button>
+            </div>
           </div>
 
           {roleTab === 'volunteer' && isRegister && (
