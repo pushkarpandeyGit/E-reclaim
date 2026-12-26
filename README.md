@@ -2,14 +2,19 @@
 
 An agentic campus e-waste recovery, spatial routing, and verification system built with Docker Compose, PostgreSQL + PostGIS, Redis + Celery, FastAPI, React, Tailwind CSS, and Vision AI.
 
-## Core Architecture
-- **Frontend (`web`):** React + Tailwind + OpenStreetMap Leaflet campus map, RBAC workspaces & QR/OTP handover UI
-- **Backend (`api`):** FastAPI + PBKDF2/HS256 RBAC + state machine + SHA-256 hash-chained custody trail
-- **Async Worker (`worker`):** Celery + Redis for Vision verification & timed volunteer SLA escalation
-- **Database (`postgres`):** PostgreSQL + PostGIS for VIT Chennai campus coordinates & CPCB registered-recycler verification
-- **Cache & Broker (`redis`):** Pickup locks, SLA timers, and Celery task queue
+## Live Deployment
+- **Live Web App (Vercel):** https://e-reclaim.vercel.app
+- **API Docs / Swagger (Render):** https://e-cycle-api.onrender.com/docs
+- **API Health (Render + Supabase + Upstash):** https://e-cycle-api.onrender.com/health *(free tier wakes in ~30–50s after idle sleep)*
 
-## Quick Start
+## Core Architecture
+- **Frontend (`web` / Vercel):** React + Tailwind + OpenStreetMap Leaflet campus map, RBAC workspaces, password visibility toggle & QR/OTP handover UI
+- **Backend (`api` / Render):** FastAPI + PBKDF2/HS256 RBAC + state machine + SHA-256 hash-chained custody trail
+- **Async Worker (`worker` / Render + Celery):** Celery + Upstash TLS Redis for Vision verification & timed volunteer SLA escalation
+- **Database (`postgres` / Supabase):** PostgreSQL + PostGIS for VIT Chennai campus coordinates & CPCB registered-recycler verification
+- **Cache & Broker (`redis` / Upstash):** Distributed pickup locks (`SET NX EX`), live SLA timers, and Celery task queue
+
+## Local Quick Start
 ```bash
 cp .env.example .env
 docker compose up --build
@@ -30,3 +35,5 @@ docker compose up --build
 - **Day 10 (Dec 13):** Built 100-photo benchmark (`prepare_benchmark.py` + `run_benchmark.py`) across 60 real gadgets, 25 traps, and 15 cropped/re-saved duplicates (`labels.json`, `BENCHMARK_REPORT.md`); tuned Pass 1/2 prompts & `pHash` threshold (`12` bits), improving Gatekeeper F1 **88.3% → 93.1%** (`90.6%` acc, `96.4%` precision, `20/20` real traps caught), Category Accuracy **75.0% → 88.3%** (`98.1%` among accepted, `10/10` on `audio`/`battery`/`lab_gear`), and **`15/15` (100%)** `pHash` duplicate catch rate (`P50: 7.7s`).
 - **Day 11–12 (Dec 14):** Built the React + Tailwind + Leaflet web platform featuring a 3D hardware-recovery hero stack, scroll-driven 3D stage planes, Student AI Inspection intake with `AbortController` cancellation, live QR/OTP passes, Volunteer Dispatch Console (`claim`, live SLA countdown, OTP handover verification, escalate), and watermark-free dark OpenStreetMap campus/corridor telemetry map.
 - **Day 13 (Dec 15–16):** Added volunteer facility drop-off (`PICKED_UP → AT_RECYCLER`), CPCB Facility Operations certification (`AT_RECYCLER → CERTIFIED`), Public Tamper-Evident Custody Auditor (`GET /verify/{id}`), stdlib PBKDF2-SHA256 + HS256 JWT role-based auth (`auth.py`), VIT Chennai campus seed coordinates, rebranded UI to **E-Cycle** with custom open-`e` circuit logo, and crafted smooth micro-interactions across every workspace.
+- **Day 14 (Dec 17–18):** Completed full end-to-end testing across all RBAC portals (`Student`, `Volunteer`, `Facility`), added background activity/SLA auto-polling, fixed escalation cycle reset on manual pickup re-claim, and added production cloud configs (`db.py`, `worker.py` TLS, `Dockerfile.prod`, `start.sh`, `vercel.json`).
+- **Day 15 (Dec 25–26):** Deployed full stack live to **Supabase (PostgreSQL + PostGIS)**, **Upstash (TLS Redis)**, **Render (FastAPI + Celery `--pool=solo`)**, and **Vercel (`VITE_API_URL`)**, added password visibility toggle in `AuthModal`, and verified live end-to-end recovery & SHA-256 certificate export.
